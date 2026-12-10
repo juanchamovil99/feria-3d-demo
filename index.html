@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade fair 3D — online stands test</title>
+<meta name="claude:search" content="Prototype of a navigable 3D floor plan of a horticulture trade fair: a block of nine stands raised on the exhibitor plan, each furnished differently with on-topic props and a few staff and visitors, and with a large LED video wall showing a real public video from the company's YouTube channel. Rotate, zoom, search by product and click a stand to watch its video in the side panel (or open it on YouTube where embedding is blocked), see sample products and book a meeting. Products and meetings are demo content, not from the exhibitors.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:#dfe5ea;color:#1c2530}
+  canvas{display:block;position:fixed;inset:0;z-index:1}
+  #css3d{position:fixed;inset:0;z-index:0;pointer-events:none}
+  #top,#panel,#back,#toast,#hint{z-index:5}
+  .vid.on{display:block;padding:0;background:#000!important;overflow:hidden}
+  .vid.on iframe{width:100%;height:100%;border:0;display:block}
+  #top{position:fixed;left:12px;top:12px;width:250px;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:12px;max-height:calc(100% - 48px);overflow:auto}
+  #top h1{font-size:15px;margin:0 0 2px}
+  #top small{color:#6a7683}
+  #q{width:100%;box-sizing:border-box;margin:10px 0 8px;padding:8px 10px;border:1px solid #c7d0d9;border-radius:7px;font-size:14px}
+  .it{display:flex;gap:8px;align-items:center;padding:6px 6px;border-radius:6px;cursor:pointer;font-size:13px}
+  .it:hover{background:#eef2f6}
+  .dot{width:12px;height:12px;border-radius:3px;flex:none}
+  .it span{color:#6a7683;font-size:11px;display:block}
+  #panel{position:fixed;right:12px;top:12px;width:320px;background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);max-height:calc(100% - 24px);overflow:auto;display:none}
+  #panel header{padding:16px;color:#fff;border-radius:10px 10px 0 0}
+  #panel header h2{margin:0;font-size:20px}
+  #panel header div{opacity:.9;font-size:12px;margin-top:3px}
+  #panel .body{padding:14px 16px}
+  .demo{display:inline-block;background:#fff3cd;color:#7a5a00;border:1px solid #ecd58a;font-size:11px;padding:2px 7px;border-radius:20px;margin-bottom:8px}
+  .prod{display:flex;gap:10px;padding:9px 0;border-top:1px solid #e6ebf0;align-items:center}
+  .prod i{width:38px;height:38px;border-radius:8px;flex:none}
+  .prod b{font-size:13px;display:block}
+  .prod em{font-style:normal;font-size:11px;color:#6a7683}
+  button{font:inherit;font-size:13px;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}
+  .pri{color:#fff;width:100%;margin-top:10px}
+  .sec{background:#eef2f6;width:100%;margin-top:6px}
+  #x{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.25);color:#fff;padding:3px 9px}
+  #back{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1c2530;color:#fff;display:none}
+  #toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#1c2530;color:#fff;padding:8px 14px;border-radius:7px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+  .vid{height:160px;border-radius:8px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:6px}
+  .vid span{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.9);color:#1c2530;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .vid small{color:#fff;opacity:.9}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .slots button{background:#eef2f6;font-size:12px;padding:7px 4px}
+  #hint{position:fixed;right:12px;bottom:12px;font-size:11px;color:#55616e;background:rgba(255,255,255,.8);padding:4px 8px;border-radius:6px}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="top">
+  <h1>Trade fair 3D · online stands</h1>
+  <small>Aisle 400 block · 9 stands</small>
+  <div class="demo" style="margin:8px 0 0">DEMO · sample products and texts</div>
+  <input id="q" placeholder="Search: irrigation, seeds, climate…">
+  <div id="list"></div>
+</div>
+<div id="panel"></div>
+<button id="back">← View the whole fair</button>
+<div id="toast"></div>
+<div id="hint">Drag to rotate · scroll to zoom · click a stand</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+
+// YouTube player API: only used if it actually loads (it does on a normal website, not inside claude.ai).
+// Until then, and if anything fails, the page keeps the thumbnail + "open on YouTube" link.
+let YTok=false;
+window.onYouTubeIframeAPIReady=()=>{YTok=true};
+{const s=document.createElement('script'); s.src='https://www.youtube.com/iframe_api'; s.onerror=()=>{}; document.head.appendChild(s);}
+
+// ---------- DATOS: añadir expositores es solo añadir filas aquí ----------
+// r = rectángulo en píxeles del plano [x0,y0,x1,y1]; walls = lados cerrados; front = lado principal (n=arriba del plano)
+const S = 0.12; // metros por píxel del plano
+const STANDS = [
+ {id:'netafim', name:'Netafim México', cat:'Irrigation', color:'#0a67b2', carpet:'#1d4f7c', r:[634,510,708,546], walls:['s'], front:'e',
+  tag:'Precision irrigation', prods:['Driplines','Filtration head','Fertigation unit']},
+ {id:'plantanova', name:'Plantanova', cat:'Young plants', color:'#5a9e2f', carpet:'#6b7a66', r:[658,546,708,585], walls:['n','w'], front:'e',
+  tag:'Young plants and grafting', prods:['Grafted tomato plants','Pepper plants','Cucumber plants']},
+ {id:'priva', name:'Priva Mexico', cat:'Climate control', color:'#00539f', carpet:'#2b3c50', r:[634,608,683,672], walls:['e','s'], front:'n',
+  tag:'Climate, irrigation and data', prods:['Climate computer','Sensors and weather station','Fertigation unit']},
+ {id:'haifa', name:'Haifa México', cat:'Fertilizers', color:'#0091c9', carpet:'#3f6f86', r:[683,608,708,672], walls:['w','s'], front:'e',
+  tag:'Plant nutrition', prods:['Soluble potassium nitrate','Controlled release','Chelated micronutrients']},
+ {id:'inverca', name:'INVERCA', cat:'Greenhouses', color:'#2e7d32', carpet:'#4c5a4d', r:[634,672,708,708], walls:['n'], front:'s',
+  tag:'Turnkey greenhouses', prods:['Multi-span greenhouse','Venlo glass greenhouse','Turnkey project']},
+ {id:'rijkzwaan', name:'Rijk Zwaan', cat:'Seeds', color:'#e2701b', carpet:'#7a5a3e', r:[736,510,786,535], walls:['s'], front:'n',
+  tag:'Vegetable seeds', prods:['Tomato seed','Cucumber seed','Lettuce seed']},
+ {id:'svensson', name:'Ludvig Svensson', cat:'Screens', color:'#16335b', carpet:'#39475c', r:[736,535,786,585], walls:['n'], front:'w',
+  tag:'Climate screens', prods:['Energy-saving screen','Shade screen','Blackout screen']},
+ {id:'ridder', name:'Ridder', cat:'Drives and screens', color:'#00857c', carpet:'#31545a', r:[736,608,786,655], walls:['s'], front:'w',
+  tag:'Drives and control', prods:['Gear motors','Screen systems','Climate and irrigation control']},
+ {id:'mucci', name:'Mucci Farms', cat:'Grower', color:'#b3202a', carpet:'#6e4443', r:[736,655,786,708], walls:['n'], front:'w',
+  tag:'Greenhouse vegetables', prods:['Truss tomatoes','Mini cucumbers','Sweet peppers']},
+];
+// real public videos from each company's YouTube (thumbnail shown on the LED wall, video opens on YouTube)
+const VIDEOS = {
+ netafim:['8-rFv8fzJ1Y','Drip irrigation: Make every drop count with Netafim'],
+ plantanova:['olQwf_28eIQ','Plantanova: Sustainability is the Key for the Business'],
+ priva:['GL4jYyo05ow','Priva Introduction'],
+ haifa:['jhPazHkaeOI','Haifa Fertilizers – Answer every need for any plant nutrient'],
+ rijkzwaan:['hixEwtcaeLc','Rijk Zwaan Breeding (2018)'],
+ svensson:['JPLAA_VoiVA','Achieve optimal greenhouse temperatures with Svensson Climate Screens'],
+ ridder:['Sut4ovxtZss','Drive System for poly and glass greenhouses by Ridder'],
+ mucci:['dXvVb5mk_rI','Greenhouse Grown: The Mucci Farms Story'],
+};
+for(const st of STANDS){ const y=VIDEOS[st.id]; if(!y) continue; st.yt=y[0]; st.ytTitle=y[1];
+  st.img=new Image(); st.img.src=`yt/${st.id}.jpg`; }
+const PLAN = {w:2000, h:1325};
+
+// ---------- ESCENA ----------
+const cssR = new CSS3DRenderer(); cssR.setSize(innerWidth, innerHeight); cssR.domElement.id='css3d'; document.body.appendChild(cssR.domElement);
+const cssScene = new THREE.Scene();
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#dfe5ea');
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.3, 800);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI/2 - 0.04; controls.minDistance = 4; controls.maxDistance = 220;
+const HOME = {pos:new THREE.Vector3(118,34,112), tgt:new THREE.Vector3(85,0,73)};
+camera.position.copy(HOME.pos); controls.target.copy(HOME.tgt);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c0c8, 1.15));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(60,70,40); sun.target.position.set(85,0,73); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:10,far:160});
+sun.shadow.bias = -0.0005;
+
+// suelo = el plano real de la feria
+const tex = new THREE.TextureLoader().load('plano.webp');
+tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(PLAN.w*S, PLAN.h*S), new THREE.MeshLambertMaterial({map:tex}));
+floor.rotation.x = -Math.PI/2; floor.position.set(PLAN.w*S/2, 0, PLAN.h*S/2); floor.receiveShadow = true; scene.add(floor);
+
+// ---------- utilidades ----------
+function textTex(text, bg, fg, W, H, sub){
+  const c = document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  if(Array.isArray(bg)){const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,bg[0]);gr.addColorStop(1,bg[1]);g.fillStyle=gr}else g.fillStyle=bg;
+  g.fillRect(0,0,W,H); g.fillStyle=fg; g.textAlign='center'; g.textBaseline='middle';
+  let fs = H*(sub?0.34:0.56); g.font=`700 ${fs}px Helvetica,Arial,sans-serif`;
+  while(g.measureText(text).width > W*0.88 && fs>8){fs-=2; g.font=`700 ${fs}px Helvetica,Arial,sans-serif`}
+  g.fillText(text, W/2, sub?H*0.42:H/2);
+  if(sub){g.font=`400 ${Math.min(fs*0.5,H*0.13)}px Helvetica,Arial,sans-serif`; g.globalAlpha=.9; g.fillText(sub, W/2, H*0.68)}
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const shade = (hex,k)=>'#'+new THREE.Color(hex).multiplyScalar(k).getHexString();
+const white = new THREE.MeshStandardMaterial({color:'#f6f6f4', roughness:.85});
+const alu = new THREE.MeshStandardMaterial({color:'#b9bfc5', roughness:.4, metalness:.6});
+function box(w,h,d,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+const DIR = {n:[0,-1], s:[0,1], e:[1,0], w:[-1,0]};
+// animated placeholder "video" for each LED wall (the exhibitor's own video goes here)
+const VIDS=[];
+function videoTex(st){
+  const c=document.createElement('canvas'); c.width=512; c.height=288;
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; VIDS.push({c,t,st}); return t;
+}
+function drawVideo(v,time){
+  const g=v.c.getContext('2d'), W=512, H=288, k=time/1000, col=v.st.color, im=v.st.img;
+  if(im && im.complete && im.naturalWidth){
+    // real YouTube frame, slow zoom so the wall feels alive; hqdefault is 4:3 with bars, crop the 16:9 middle
+    const z=1+.06*(.5+.5*Math.sin(k/4)), sw=480/z, sh=270/z;
+    g.drawImage(im,(480-sw)/2,45+(270-sh)/2,sw,sh,0,0,W,H);
+    g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(0,H-46,W,46);
+    g.fillStyle='#fff'; g.textAlign='left'; g.font='600 17px Helvetica,Arial';
+    let tt=v.st.ytTitle; while(g.measureText(tt).width>W-70&&tt.length>8) tt=tt.slice(0,-2);
+    if(tt!==v.st.ytTitle) tt+='…'; g.fillText(tt,14,H-18);
+    g.fillStyle='#f00'; g.beginPath(); g.roundRect(W/2-34,H/2-24,68,48,12); g.fill();
+    g.fillStyle='#fff'; g.beginPath(); g.moveTo(W/2-10,H/2-13); g.lineTo(W/2+14,H/2); g.lineTo(W/2-10,H/2+13); g.fill();
+    v.t.needsUpdate=true; return;
+  }
+  const gr=g.createLinearGradient(0,0,W,H); gr.addColorStop(0,shade(col,.35)); gr.addColorStop(1,col); g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.globalAlpha=.18; g.fillStyle='#fff';
+  for(let i=0;i<6;i++){const x=((k*60+i*110)%(W+200))-100; g.beginPath(); g.ellipse(x,H*(.25+.1*(i%3)),70+20*(i%2),70+20*(i%2),0,0,7); g.fill()}
+  g.globalAlpha=1; g.fillStyle='#fff'; g.textAlign='center'; g.font='700 40px Helvetica,Arial'; g.fillText(v.st.name,W/2,H*.42);
+  g.font='400 20px Helvetica,Arial'; g.globalAlpha=.85; g.fillText(v.st.tag,W/2,H*.55);
+  g.globalAlpha=.9; g.beginPath(); g.arc(W/2,H*.76,22,0,7); g.fill(); g.fillStyle=col; g.beginPath(); g.moveTo(W/2-7,H*.76-11); g.lineTo(W/2+12,H*.76); g.lineTo(W/2-7,H*.76+11); g.fill();
+  g.globalAlpha=1; g.fillStyle='#e23'; g.beginPath(); g.arc(24,22,6,0,7); g.fill(); g.fillStyle='#fff'; g.textAlign='left'; g.font='600 14px Helvetica,Arial'; g.fillText('VIDEO',36,27);
+  g.fillStyle='rgba(255,255,255,.35)'; g.fillRect(0,H-6,W,6); g.fillStyle='#fff'; g.fillRect(0,H-6,W*((k/20)%1),6);
+  v.t.needsUpdate=true;
+}
+
+// ---------- props: small pieces each stand is furnished with ----------
+const DM = {}; const dm=(c,o={})=>DM[c+JSON.stringify(o)]||(DM[c+JSON.stringify(o)]=new THREE.MeshStandardMaterial({color:c,roughness:.7,...o}));
+function part(p,geo,m,x,y,z,rx=0,ry=0,rz=0){const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.rotation.set(rx,ry,rz); k.castShadow=true; k.receiveShadow=true; p.add(k); return k}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), C=(r1,r2,h,s=16)=>new THREE.CylinderGeometry(r1,r2,h,s), Sp=(r)=>new THREE.SphereGeometry(r,12,10);
+function put(K,obj,u,v,r=0){const [x,z]=K.at(u,v); obj.position.set(x,0,z); obj.rotation.y=K.rot+r; K.g.add(obj); return obj}
+const WOODM=dm('#a87d4f'), DARK=dm('#2a2e33'), STEEL=dm('#9aa3ab',{metalness:.5,roughness:.4}), LEAF=dm('#3f7d3a'), POT=dm('#9c5a3c');
+const P = {
+  plant(fruit='#c8321e', h=1.7){ const p=new THREE.Group(); part(p,C(.2,.16,.35),POT,0,.175,0); part(p,C(.018,.02,h),dm('#4d7a35'),0,.35+h/2,0);
+    for(let i=0;i<6;i++){const a=i*2.1, y=.6+i*(h-.4)/6; part(p,Sp(.17),LEAF,Math.cos(a)*.12,y,Math.sin(a)*.12).scale.set(1,.55,1);
+      if(i<5) part(p,Sp(.045),dm(fruit),Math.cos(a+1)*.14,y-.08,Math.sin(a+1)*.14)}
+    return p },
+  bench(){ const p=new THREE.Group(); part(p,B(1.4,.05,.7),STEEL,0,.8,0); for(const sx of [-.65,.65]) for(const sz of [-.3,.3]) part(p,C(.02,.02,.8,6),STEEL,sx,.4,sz);
+    for(const sx of [-.34,.34]){ part(p,B(.62,.05,.62),DARK,sx,.85,0); for(let i=0;i<4;i++) for(let j=0;j<4;j++) part(p,C(0,.05,.12,5),dm('#62ad3f'),sx-.22+i*.15,.93,-.22+j*.15) }
+    return p },
+  crate(fill){ const p=new THREE.Group(); part(p,B(.55,.28,.38),WOODM,0,.14,0); for(let i=0;i<8;i++) part(p,Sp(.06),dm(fill),-.2+(i%4)*.13,.3,-.07+Math.floor(i/4)*.14); return p },
+  bags(col){ const p=new THREE.Group(); part(p,B(.95,.12,.95),WOODM,0,.06,0);
+    for(let l=0;l<3;l++) for(let i=0;i<2;i++){ const y=.19+l*.15, x=(i-.5)*.45; part(p,B(.42,.14,.85),dm('#f4f4f2'),x,y,0); part(p,B(.43,.06,.3),dm(col),x,y+.01,0)} return p },
+  filters(){ const p=new THREE.Group(); for(let i=0;i<3;i++){ part(p,C(.14,.14,.85),dm('#c0392b'),(i-1)*.34,.6,0); part(p,Sp(.14),dm('#c0392b'),(i-1)*.34,1.03,0)}
+    part(p,C(.05,.05,1.1),STEEL,0,.25,.18,0,0,Math.PI/2); part(p,B(1.1,.05,.4),STEEL,0,.17,0); return p },
+  driplines(len,n){ const p=new THREE.Group(); for(let i=0;i<n;i++){ const z=(i-(n-1)/2)*.45; part(p,C(.012,.012,len,6),DARK,0,.1,z,0,0,Math.PI/2);
+      for(let j=0;j<6;j++){ const x=-len/2+.3+j*(len-.6)/5; part(p,C(.09,.07,.14),POT,x,.07,z+.12); part(p,Sp(.1),LEAF,x,.22,z+.12).scale.set(1,.7,1)} }
+    part(p,B(len+.3,.04,n*.45+.2),dm('#5b4636'),0,.02,0); return p },
+  motor(col){ const p=new THREE.Group(); part(p,B(.7,.8,.6),dm('#f4f4f2'),0,.4,0); part(p,B(.32,.28,.28),dm('#3d4247'),0,.94,0);
+    part(p,C(.11,.11,.34),dm(col),.33,.94,0,0,0,Math.PI/2); part(p,C(.025,.025,1.6,8),STEEL,-.2,.94,0,0,0,Math.PI/2); part(p,C(.07,.07,.05),STEEL,-.6,.94,0,0,0,Math.PI/2); return p },
+  model(){ const p=new THREE.Group(); part(p,B(1.4,.05,.9),dm('#f4f4f2'),0,.75,0); part(p,B(1.3,.72,.8),dm('#e9e9e6'),0,.36,0); part(p,B(1.2,.03,.75),dm('#6f8f5a'),0,.79,0);
+    const glass=dm('#cfe8f5',{transparent:true,opacity:.45,roughness:.1});
+    for(let i=0;i<3;i++){ const x=-.4+i*.4; for(const s of [-1,1]) part(p,B(.39,.01,.42),glass,x,1.0,s*.17,s*.45);
+      for(const sz of [-.34,.34]) part(p,B(.01,.17,.01),STEEL,x-.19,.88,sz) }
+    part(p,B(1.2,.17,.01),glass,0,.88,.36); part(p,B(1.2,.17,.01),glass,0,.88,-.36); return p },
+  lounge(n,col){ const p=new THREE.Group(); part(p,C(1.15,1.15,.012,32),dm(col),0,.006,0); part(p,C(.42,.42,.04,24),dm('#f4f4f2'),0,.72,0); part(p,C(.04,.04,.7,8),STEEL,0,.36,0);
+    for(let i=0;i<n;i++){ const a=i*Math.PI*2/n, c=new THREE.Group(); c.position.set(Math.sin(a)*.78,0,Math.cos(a)*.78); c.rotation.y=a+Math.PI;
+      part(c,B(.44,.07,.44),dm(col),0,.45,0); part(c,B(.44,.42,.06),dm(col),0,.68,-.2); for(const sx of [-.18,.18]) for(const sz of [-.18,.18]) part(c,C(.015,.015,.45,6),STEEL,sx,.22,sz); p.add(c)}
+    return p },
+  bar(n){ const p=new THREE.Group(); part(p,C(.32,.32,.04,24),dm('#f4f4f2'),0,1.05,0); part(p,C(.04,.04,1.05,8),STEEL,0,.52,0); part(p,C(.25,.25,.02,20),STEEL,0,.01,0);
+    for(let i=0;i<n;i++){ const a=i*Math.PI*2/n+.5, x=Math.sin(a)*.6, z=Math.cos(a)*.6; part(p,C(.17,.17,.05,16),DARK,x,.76,z); part(p,C(.025,.025,.74,6),STEEL,x,.37,z)} return p },
+  sofa(col){ const p=new THREE.Group(), m=dm(col); part(p,B(1.7,.4,.8),m,0,.2,0); part(p,B(1.7,.45,.18),m,0,.62,-.31); for(const s of [-1,1]) part(p,B(.16,.3,.8),m,s*.85,.5,0); return p },
+  pole(withScreen,col){ const p=new THREE.Group(); part(p,C(.03,.03,2.1,8),STEEL,0,1.05,0); part(p,C(.22,.22,.03,16),STEEL,0,.015,0);
+    if(withScreen){ part(p,B(1.0,.6,.05),DARK,0,1.55,.05); const t=part(p,new THREE.PlaneGeometry(.94,.54),new THREE.MeshBasicMaterial({map:dashTex(col)}),0,1.55,.08); t.castShadow=false }
+    else { part(p,B(.3,.42,.24),dm('#f4f4f2'),0,1.75,.12); part(p,C(.05,.05,.2),DARK,0,1.48,.12) } return p },
+  shelf(col){ const p=new THREE.Group(); for(const sx of [-.5,.5]) part(p,B(.04,2,.4),dm('#f4f4f2'),sx,1,0);
+    for(let l=0;l<4;l++){ part(p,B(1.0,.03,.4),dm('#f4f4f2'),0,.3+l*.5,0); for(let i=0;i<3;i++) part(p,B(.22,.26,.26),dm(i%2?col:'#e8e2d6'),-.3+i*.3,.45+l*.5,0)} return p },
+  canopy(len,depth){ const p=new THREE.Group(); for(const s of [-1,1]) for(const t of [0,1]) part(p,C(.03,.03,2.8,8),STEEL,s*len/2,1.4,t*depth);
+    for(const s of [-1,1]) part(p,B(.05,.05,depth),STEEL,s*len/2,2.8,depth/2);
+    const fab=part(p,B(len,.01,depth*.55),dm('#f7f7f2',{transparent:true,opacity:.8,roughness:.9}),0,2.78,depth*.275); fab.castShadow=false;
+    part(p,C(.06,.06,len,10),dm('#e6e6e0'),0,2.75,depth*.56,0,0,Math.PI/2); return p },
+};
+function dashTex(col){ const c=document.createElement('canvas'); c.width=320; c.height=180; const g=c.getContext('2d');
+  g.fillStyle='#0f1720'; g.fillRect(0,0,320,180); g.strokeStyle=col; g.lineWidth=3; g.beginPath();
+  for(let i=0;i<=32;i++){const y=110-Math.sin(i/4)*30-i; i?g.lineTo(i*10,y):g.moveTo(0,y)} g.stroke();
+  g.strokeStyle='#7fd47f'; g.beginPath(); for(let i=0;i<=32;i++){const y=140-Math.cos(i/3)*14; i?g.lineTo(i*10,y):g.moveTo(0,y)} g.stroke();
+  g.fillStyle='#fff'; g.font='600 18px Helvetica'; g.fillText('21.4 °C   78 %RH   820 ppm',14,28);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t }
+const WOOD=['rijkzwaan','mucci','plantanova','svensson'];
+// what goes in each stand: on topic, never taller than the counter in front of the LED wall
+const DECOR = {
+  netafim:K=>{ put(K,P.filters(),-K.side,.6); put(K,P.bar(2),K.side,1.0); put(K,P.driplines(3.6,3),0,2.3) },
+  plantanova:K=>{ put(K,P.bench(),-K.side,.8,Math.PI/2); put(K,P.bench(),K.side,.8,Math.PI/2); put(K,P.bench(),0,2.7); put(K,P.plant('#e85d2a',1.3),K.side,2.6) },
+  priva:K=>{ put(K,P.pole(false),-K.side,.5); put(K,P.pole(true,K.st.color),K.side,.5); put(K,P.lounge(3,'#2b3c50'),0,K.D/2+.2) },
+  haifa:K=>{ put(K,P.bags('#0091c9'),-K.side,.6); put(K,P.bags('#6cc04a'),K.side,.6); put(K,P.bar(2),K.side,2.2) },
+  inverca:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.lounge(4,'#4c5a4d'),K.side,1.9); put(K,P.plant('#c8321e',1.4),-K.side-.6,3.4) },
+  rijkzwaan:K=>{ put(K,P.plant('#c8321e'),-K.side,.5); put(K,P.plant('#e8b21e'),K.side,.5);
+    put(K,P.crate('#c8321e'),-1.1,1.0); put(K,P.crate('#4f8a2b'),0,1.0); put(K,P.crate('#e8b21e'),1.1,1.0) },
+  svensson:K=>{ put(K,P.canopy(K.L-.8,K.D-2.2),0,1.3); put(K,P.sofa('#39475c'),.9,4.6,Math.PI); put(K,P.plant('#c8321e',1.5),K.side,.5) },
+  ridder:K=>{ put(K,P.motor('#00857c'),-K.side,.7); put(K,P.shelf('#00857c'),K.side,.3); put(K,P.lounge(2,'#31545a'),1.0,3.9) },
+  mucci:K=>{ for(let i=0;i<3;i++) for(let j=0;j<2;j++) put(K,P.crate(['#c8321e','#e8b21e','#4f8a2b'][i]),.2+i*.6,2.2+j*.42);
+    put(K,P.bar(3),1.6,4.6); put(K,P.plant('#c8321e'),-K.side,.5); put(K,P.plant('#c8321e'),K.side,.5) },
+};
+
+// ---------- construir un stand ----------
+const groups = [];
+function buildStand(st){
+  const [x0,y0,x1,y1] = st.r, w=(x1-x0)*S, d=(y1-y0)*S, H=3.0;
+  const g = new THREE.Group(); g.position.set((x0+x1)/2*S, 0, (y0+y1)/2*S); g.userData.st = st; st.g=g; st.w=w; st.d=d;
+  const brand = new THREE.MeshStandardMaterial({color:st.color, roughness:.6});
+  // moqueta
+  st.carpetMat = new THREE.MeshStandardMaterial({color:st.carpet, roughness:1, emissive:'#000'});
+  box(w-.06,.08,d-.06,st.carpetMat,0,.04,0,g).castShadow=false;
+  // paredes con gráfica
+  for(const side of st.walls){
+    const [dx,dz]=DIR[side], alongX = dz!==0, L = alongX? w : d, t=.1;
+    const wall = box(alongX?L:t, H, alongX?t:L, white, dx*(w/2-t/2), H/2+.08, dz*(d/2-t/2), g);
+    const gm = new THREE.MeshStandardMaterial({map:textTex(st.name,[st.color,shade(st.color,.55)],'#fff',Math.round(L*110),330,st.tag), roughness:.7});
+    const gp = new THREE.Mesh(new THREE.PlaneGeometry(L-.3,H-.3), gm);
+    gp.position.set(dx*(w/2-t-.01), H/2+.08, dz*(d/2-t-.01)); gp.rotation.y = Math.atan2(-dx,-dz); g.add(gp);
+    // big LED video wall on the first wall, small screen on the others
+    if(side===st.walls[0]){
+      const VW=Math.min(L-1.2,4.0), VH=VW*9/16;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(VW+.16,VH+.16,.08), new THREE.MeshStandardMaterial({color:'#15181c',roughness:.4}));
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(VW,VH), new THREE.MeshBasicMaterial({map:videoTex(st)}));
+      frame.position.set(dx*(w/2-t-.06), .3+VH/2+.5, dz*(d/2-t-.06)); frame.rotation.y = gp.rotation.y; g.add(frame);
+      scr.position.set(dx*(w/2-t-.105), .3+VH/2+.5, dz*(d/2-t-.105)); scr.rotation.y = gp.rotation.y; g.add(scr);
+      st.scr=scr; st.VW=VW; st.VH=VH;
+    } else {
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(1.5,.85,.05), new THREE.MeshStandardMaterial({color:'#111',emissive:shade(st.color,1.4),emissiveIntensity:.55}));
+      const off = Math.min(L/2-1.1, L*0.32);
+      scr.position.set(dx*(w/2-t-.05)+(alongX?off:0), 1.75, dz*(d/2-t-.05)+(alongX?0:off)); scr.rotation.y = gp.rotation.y; g.add(scr);
+    }
+  }
+  // postes + frontis con nombre en los lados abiertos
+  for(const sx of [-1,1]) for(const sz of [-1,1]) box(.1,H+.5,.1,alu,sx*(w/2-.05),(H+.5)/2+.08,sz*(d/2-.05),g);
+  for(const side of ['n','s','e','w']){
+    if(st.walls.includes(side)) continue;
+    const [dx,dz]=DIR[side], alongX = dz!==0, L = alongX? w : d;
+    const tm = new THREE.MeshStandardMaterial({map:textTex(st.name,'#ffffff',st.color,Math.round(L*120),64), roughness:.8});
+    const mats = alongX ? [white,white,white,white,tm,tm] : [tm,tm,white,white,white,white];
+    box(alongX?L:.1, .5, alongX?.1:L, mats, dx*(w/2-.05), H+.33, dz*(d/2-.05), g);
+  }
+  // cubo colgante en stands grandes
+  if(w*d > 30){
+    const cm = new THREE.MeshStandardMaterial({map:textTex(st.name,st.color,'#fff',512,256), roughness:.7});
+    const cube = box(2.6,1.3,2.6,[cm,cm,brand,brand,cm,cm],0,5.4,0,g);
+    for(const sx of [-1,1]) for(const sz of [-1,1]){const wire=box(.015,3,.015,alu,sx*1.2,7.5,sz*1.2,g); wire.castShadow=false}
+    st.cube = cube;
+  }
+  // mostrador hacia el lado principal
+  const [fx,fz]=DIR[st.front], fAlongX = fz!==0;
+  const cmat = new THREE.MeshStandardMaterial({map:textTex(st.name,st.color,'#fff',360,200), roughness:.6});
+  const cmats = fAlongX ? [brand,brand,white,brand,cmat,cmat] : [cmat,cmat,white,brand,brand,brand];
+  box(fAlongX?1.7:.6, 1.05, fAlongX?.6:1.7, cmats, fx*(w/2-1.1), .08+.525, fz*(d/2-1.1), g);
+  // each stand gets its own furniture and props, on topic (see DECOR)
+  if(WOOD.includes(st.id)) st.carpetMat.color.set('#b48a5e');
+  const back = st.walls[0], [bx,bz]=DIR[back], bAlongX = bz!==0;
+  const K = {st, g, L: bAlongX? w : d, D: bAlongX? d : w, side: 0,
+    // u = along the back wall, v = distance from the back wall into the stand
+    at(u,v){ return bAlongX ? [u, bz*(d/2) - bz*v] : [bx*(w/2) - bx*v, u] },
+    rot: Math.atan2(-bx,-bz)};
+  K.side = Math.max((K.L/2 + st.VW/2)/2 + .05, st.VW/2 + .45);   // centre of the free strip beside the LED wall
+  (DECOR[st.id]||(()=>{}))(K);
+  // marcador de búsqueda
+  st.pin = new THREE.Mesh(new THREE.ConeGeometry(.7,1.6,4), new THREE.MeshStandardMaterial({color:'#ffb400',emissive:'#a86a00'}));
+  st.pin.rotation.x = Math.PI; st.pin.position.y = 8.2; st.pin.visible=false; g.add(st.pin);
+  scene.add(g); groups.push(g);
+}
+STANDS.forEach(buildStand);
+
+// ---------- people: a few, with legs, arms, hair and clothes ----------
+const PG = {leg:new THREE.CylinderGeometry(.065,.055,.82,10), shoe:new THREE.BoxGeometry(.1,.07,.24),
+  torso:new THREE.CylinderGeometry(.17,.14,.6,14), arm:new THREE.CylinderGeometry(.048,.04,.6,8),
+  hand:new THREE.SphereGeometry(.045,8,6), neck:new THREE.CylinderGeometry(.05,.055,.1,8),
+  head:new THREE.SphereGeometry(.11,16,12), hair:new THREE.SphereGeometry(.118,16,10,0,Math.PI*2,0,Math.PI*.55),
+  long:new THREE.BoxGeometry(.2,.26,.07), bag:new THREE.BoxGeometry(.06,.28,.34)};
+const MC = {}; const mat = c => MC[c] || (MC[c]=new THREE.MeshStandardMaterial({color:c, roughness:.85}));
+function person(parent, x, z, face, o={}){
+  const p=new THREE.Group(), sh=mat(o.shirt||'#4a6fa5'), pa=mat(o.pants||'#2d3440'), sk=mat(o.skin||'#d9b08c'), hr=mat(o.hair||'#3b2a1e');
+  const add=(geo,m,x,y,z,rz=0,sc)=>{const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.rotation.z=rz; if(sc) k.scale.set(...sc); k.castShadow=true; p.add(k); return k};
+  for(const s of [-1,1]){ add(PG.leg,pa,s*.09,.41,0); add(PG.shoe,mat('#1d1f22'),s*.09,.035,.04); }
+  add(PG.torso,sh,0,1.12,0,0,[1,1,.62]);
+  for(const s of [-1,1]){ add(PG.arm,sh,s*.215,1.13,0,s*.07); add(PG.hand,sk,s*.235,.8,0); }
+  add(PG.neck,sk,0,1.46,0); add(PG.head,sk,0,1.58,0,0,[1,1.1,1]); add(PG.hair,hr,0,1.6,-.01);
+  if(o.long) add(PG.long,hr,0,1.47,-.08);
+  if(o.bag) add(PG.bag,mat(o.bag),.29,.95,0);
+  p.scale.setScalar(o.h||1); p.position.set(x,0,z); p.rotation.y=face; parent.add(p); return p;
+}
+const SKIN=['#e0b896','#c68f6a','#8d5a3b','#f0cdb0','#b07a55'], HAIR=['#2b1d14','#6b4a2b','#151515','#a08560','#8a8a8a'];
+const SHIRT=['#f2f2f2','#2f3e56','#7b8a99','#a3463c','#d8cfc0','#3f5e4a','#1f2a36'], PANTS=['#2d3440','#45505c','#1b1e22','#6b5b45','#273a5c'];
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, pickR=a=>a[Math.floor(rnd()*a.length)];
+const look=(x,z,tx,tz)=>Math.atan2(tx-x,tz-z);
+// one staff member per stand, behind the counter, in the company colour
+for(const st of STANDS){
+  const [fx,fz]=DIR[st.front], x=fx*(st.w/2-1.8), z=fz*(st.d/2-1.8);
+  person(st.g, x, z, Math.atan2(fx,fz), {shirt:st.color, pants:'#22262b', skin:pickR(SKIN), hair:pickR(HAIR), long:rnd()<.4, h:.95+rnd()*.08});
+}
+// a few visitors in the aisles, in pairs or alone, looking at stands or at each other
+const V=[[718,522,700,525],[722,524,718,522],[716,560,700,560],[728,600,760,600],[724,603,728,600],
+         [660,596,660,620],[700,716,700,700],[760,598,760,620],[730,690,760,690],[718,640,700,640],[725,642,718,640]];
+for(const [px,py,tx,ty] of V){
+  const x=px*S, z=py*S;
+  person(scene, x, z, look(x,z,tx*S,ty*S), {shirt:pickR(SHIRT), pants:pickR(PANTS), skin:pickR(SKIN), hair:pickR(HAIR),
+    long:rnd()<.35, bag:rnd()<.35?pickR(['#3a2d22','#1d1f22','#7a6a55']):null, h:.92+rnd()*.12});
+}
+
+// ---------- interfaz ----------
+const $ = s=>document.querySelector(s), panel=$('#panel'), list=$('#list'), back=$('#back');
+function toast(t){const e=$('#toast'); e.textContent=t; e.style.opacity=1; clearTimeout(toast.t); toast.t=setTimeout(()=>e.style.opacity=0,2200)}
+function renderList(q=''){
+  q=q.trim().toLowerCase(); list.innerHTML='';
+  for(const st of STANDS){
+    const hit = !q || [st.name,st.cat,st.tag,...st.prods].join(' ').toLowerCase().includes(q);
+    st.pin.visible = !!q && hit;
+    if(!hit) continue;
+    const d=document.createElement('div'); d.className='it';
+    d.innerHTML=`<div class="dot" style="background:${st.color}"></div><div>${st.name}<span>${st.cat}</span></div>`;
+    d.onclick=()=>openStand(st); list.appendChild(d);
+  }
+  if(!list.children.length) list.innerHTML='<small>No exhibitor with that in this block.</small>';
+}
+$('#q').addEventListener('input',e=>renderList(e.target.value)); renderList();
+
+let fly=null;
+function flyTo(pos,tgt){fly={p0:camera.position.clone(),t0:controls.target.clone(),p1:pos,t1:tgt,s:performance.now()}}
+function openStand(st){
+  // look straight at the LED video wall (the stand's back wall)
+  const [bx,bz]=DIR[st.walls[0]], dist=Math.max(st.w,st.d)*0.6+5;
+  const c=st.g.position;
+  flyTo(new THREE.Vector3(c.x-bx*dist+(bz?dist*.2:0), 6.5, c.z-bz*dist+(bx?dist*.2:0)), new THREE.Vector3(c.x+bx*st.w*.3, 1.8, c.z+bz*st.d*.3));
+  panel.style.display='block'; back.style.display='block';
+  panel.innerHTML=`<header style="background:${st.color}"><button id="x">✕</button><h2>${st.name}</h2><div>${st.cat} · ${st.tag}</div></header>
+  <div class="body"><div class="demo">DEMO · sample content, not from the exhibitor</div>
+  ${st.yt ? `<a class="vid" href="https://www.youtube.com/watch?v=${st.yt}" target="_blank" rel="noopener" style="height:180px;background:#000 url(yt/${st.id}.jpg) center/cover;text-decoration:none"><span style="background:#f00;color:#fff;border-radius:12px;width:60px">▶</span><small style="background:rgba(0,0,0,.6);padding:3px 8px;border-radius:4px">${st.ytTitle}</small></a>
+  <div style="font-size:12px;color:#46525e;margin-top:4px">Real video from their YouTube channel · <a href="https://www.youtube.com/watch?v=${st.yt}" target="_blank" rel="noopener">open on YouTube ↗</a></div>`
+  : `<div class="vid" style="background:linear-gradient(135deg,${shade(st.color,.35)},${st.color})" data-t="No video uploaded yet (demo)"><span>▶</span><small>Video coming soon</small></div>`}
+  <div style="font-size:13px;color:#46525e;margin:8px 0 6px">Stand ≈ ${st.w.toFixed(0)} × ${st.d.toFixed(0)} m · aisle 400. The exhibitor shows whatever they want here: videos, products, datasheets and price list.</div>
+  ${st.prods.map((p,i)=>`<div class="prod"><i style="background:${i%2?shade(st.color,1.3):st.color}"></i><div><b>${p}</b><em>Datasheet · price: set by the exhibitor</em></div></div>`).join('')}
+  <div style="font-size:13px;font-weight:600;margin:12px 0 4px">Book a meeting at the stand</div>
+  <div class="slots">${['Tue 10:00','Tue 12:30','Wed 11:00','Wed 16:00','Thu 10:30','Online call'].map(s=>`<button data-t="Meeting requested: ${s} (demo)">${s}</button>`).join('')}</div>
+  <button class="pri" style="background:${st.color}" data-t="Price list requested (demo)">Request price list</button></div>`;
+  $('#x').onclick=closePanel; panel.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>toast(b.dataset.t));
+  const va=panel.querySelector('a.vid');
+  if(va) va.onclick=e=>{
+    if(!YTok) return;                       // no player API here: the link opens YouTube
+    e.preventDefault();
+    const box=document.createElement('div'); box.className='vid on'; box.style.height='180px';
+    const inner=document.createElement('div'); box.appendChild(inner); va.replaceWith(box);
+    new YT.Player(inner,{width:'100%',height:'100%',videoId:st.yt,playerVars:{autoplay:1,playsinline:1,rel:0},
+      events:{onError:()=>{ box.replaceWith(va); toast('This video can only be watched on YouTube') }}});
+  };
+  playWall(st);
+}
+// muted copy of the video on the stand's LED wall, drawn in 3D through a hole in the WebGL layer
+const holeMat = new THREE.MeshBasicMaterial({color:0x000000, opacity:0, transparent:true, blending:THREE.NoBlending, side:THREE.DoubleSide});
+let wall=null;
+function stopWall(){
+  if(!wall) return; const w=wall; wall=null;
+  try{w.player.destroy()}catch(_){}
+  cssScene.remove(w.obj); w.st.scr.material=w.mat;
+}
+function playWall(st){
+  stopWall(); if(!YTok || !st.yt || !st.scr) return;
+  const el=document.createElement('div'); el.style.cssText='width:1280px;height:720px;background:#000';
+  const inner=document.createElement('div'); el.appendChild(inner);
+  const obj=new CSS3DObject(el);
+  st.scr.updateWorldMatrix(true,false); st.scr.getWorldPosition(obj.position); st.scr.getWorldQuaternion(obj.quaternion);
+  obj.scale.setScalar(st.VW/1280); cssScene.add(obj);
+  const w={st,obj,mat:st.scr.material}; wall=w;
+  w.player=new YT.Player(inner,{width:1280,height:720,videoId:st.yt,
+    playerVars:{autoplay:1,mute:1,controls:0,playsinline:1,rel:0,loop:1,playlist:st.yt},
+    events:{onReady:e=>{ if(wall===w){e.target.mute(); e.target.playVideo()} },
+            onStateChange:e=>{ if(wall===w && e.data===1) st.scr.material=holeMat },   // show the hole only once it is really playing
+            onError:()=>{ if(wall===w) stopWall() }}});
+}
+function closePanel(){panel.style.display='none'; stopWall()}
+back.onclick=()=>{closePanel(); back.style.display='none'; flyTo(HOME.pos.clone(),HOME.tgt.clone())};
+
+// clic y hover sobre stands
+const ray=new THREE.Raycaster(), m=new THREE.Vector2(); let down=null, hover=null;
+function pick(e){
+  m.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(m,camera);
+  const h=ray.intersectObjects(groups,true)[0]; if(!h) return null;
+  let o=h.object; while(o && !o.userData.st) o=o.parent; return o?o.userData.st:null;
+}
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+cv.addEventListener('pointerup',e=>{ if(down && Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const st=pick(e); if(st) openStand(st)} down=null});
+cv.addEventListener('pointermove',e=>{ const st=pick(e); if(st!==hover){ if(hover) hover.carpetMat.emissive.set('#000'); hover=st; if(st) st.carpetMat.emissive.set('#3a3a20'); cv.style.cursor=st?'pointer':'grab'} });
+
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);cssR.setSize(innerWidth,innerHeight)});
+window.__feria = {STANDS, openStand, camera, renderer};
+
+renderer.setAnimationLoop(t=>{
+  if(fly){ let k=Math.min(1,(t-fly.s)/1000); k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    camera.position.lerpVectors(fly.p0,fly.p1,k); controls.target.lerpVectors(fly.t0,fly.t1,k); if(k>=1) fly=null }
+  for(const st of STANDS){ if(st.pin.visible){st.pin.position.y=8.2+Math.sin(t/300)*.35; st.pin.rotation.y=t/600} }
+  if(!(drawVideo.last>t-80)){ drawVideo.last=t; VIDS.forEach(v=>drawVideo(v,t)); }
+  controls.update(); renderer.render(scene,camera); if(wall) cssR.render(cssScene,camera);
+});
+</script>
+</body>
+</html>
