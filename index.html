@@ -42,6 +42,15 @@
   .vid small{color:#fff;opacity:.9}
   .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
   .slots button{background:#eef2f6;font-size:12px;padding:7px 4px}
+  #walkBtn{width:100%;margin-top:8px;background:#1c2530;color:#fff;font-weight:600}
+  #walkUI{display:none}
+  #pad{position:fixed;left:16px;bottom:16px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px;user-select:none;-webkit-user-select:none;touch-action:none}
+  #pad button{background:rgba(28,37,48,.82);color:#fff;font-size:20px;padding:0;touch-action:none}
+  #pad button:active{background:#000}
+  #exitWalk{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;background:#1c2530;color:#fff}
+  #here{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:none;color:#fff;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.4);z-index:4;pointer-events:none}
+  body.walking #top{display:none}
   #hint{position:fixed;right:12px;bottom:12px;font-size:11px;color:#55616e;background:rgba(255,255,255,.8);padding:4px 8px;border-radius:6px}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
@@ -53,6 +62,13 @@
   <div class="demo" style="margin:8px 0 0">DEMO · sample products and texts</div>
   <input id="q" placeholder="Search: irrigation, seeds, climate…">
   <div id="list"></div>
+  <button id="walkBtn">🚶 Walk the fair</button>
+</div>
+<div id="walkUI">
+  <button id="exitWalk">✕ Exit walk</button>
+  <div id="pad"><span></span><button data-k="f">▲</button><span></span><button data-k="l">◀</button><button data-k="b">▼</button><button data-k="r">▶</button></div>
+  <button id="here"></button>
+  <div id="cross"></div>
 </div>
 <div id="panel"></div>
 <button id="back">← View the whole fair</button>
@@ -189,7 +205,7 @@ function drawVideo(v,time){
 const DM = {}; const dm=(c,o={})=>DM[c+JSON.stringify(o)]||(DM[c+JSON.stringify(o)]=new THREE.MeshStandardMaterial({color:c,roughness:.7,...o}));
 function part(p,geo,m,x,y,z,rx=0,ry=0,rz=0){const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.rotation.set(rx,ry,rz); k.castShadow=true; k.receiveShadow=true; p.add(k); return k}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), C=(r1,r2,h,s=16)=>new THREE.CylinderGeometry(r1,r2,h,s), Sp=(r)=>new THREE.SphereGeometry(r,12,10);
-function put(K,obj,u,v,r=0){const [x,z]=K.at(u,v); obj.position.set(x,0,z); obj.rotation.y=K.rot+r; K.g.add(obj); return obj}
+function put(K,obj,u,v,r=0){const [x,z]=K.at(u,v); obj.position.set(x,0,z); obj.rotation.y=K.rot+r; K.g.add(obj); (K.st.props||(K.st.props=[])).push(obj); return obj}
 const WOODM=dm('#a87d4f'), DARK=dm('#2a2e33'), STEEL=dm('#9aa3ab',{metalness:.5,roughness:.4}), LEAF=dm('#3f7d3a'), POT=dm('#9c5a3c');
 const P = {
   plant(fruit='#c8321e', h=1.7){ const p=new THREE.Group(); part(p,C(.2,.16,.35),POT,0,.175,0); part(p,C(.018,.02,h),dm('#4d7a35'),0,.35+h/2,0);
@@ -254,7 +270,7 @@ const DECOR = {
 };
 
 // ---------- construir un stand ----------
-const groups = [];
+const groups = [], SOLID = [];   // SOLID = boxes you can't walk through
 function buildStand(st){
   const [x0,y0,x1,y1] = st.r, w=(x1-x0)*S, d=(y1-y0)*S, H=3.0;
   const g = new THREE.Group(); g.position.set((x0+x1)/2*S, 0, (y0+y1)/2*S); g.userData.st = st; st.g=g; st.w=w; st.d=d;
@@ -265,7 +281,7 @@ function buildStand(st){
   // paredes con gráfica
   for(const side of st.walls){
     const [dx,dz]=DIR[side], alongX = dz!==0, L = alongX? w : d, t=.1;
-    const wall = box(alongX?L:t, H, alongX?t:L, white, dx*(w/2-t/2), H/2+.08, dz*(d/2-t/2), g);
+    const wall = box(alongX?L:t, H, alongX?t:L, white, dx*(w/2-t/2), H/2+.08, dz*(d/2-t/2), g); (st.solid||(st.solid=[])).push(wall);
     const gm = new THREE.MeshStandardMaterial({map:textTex(st.name,[st.color,shade(st.color,.55)],'#fff',Math.round(L*110),330,st.tag), roughness:.7});
     const gp = new THREE.Mesh(new THREE.PlaneGeometry(L-.3,H-.3), gm);
     gp.position.set(dx*(w/2-t-.01), H/2+.08, dz*(d/2-t-.01)); gp.rotation.y = Math.atan2(-dx,-dz); g.add(gp);
@@ -303,7 +319,7 @@ function buildStand(st){
   const [fx,fz]=DIR[st.front], fAlongX = fz!==0;
   const cmat = new THREE.MeshStandardMaterial({map:textTex(st.name,st.color,'#fff',360,200), roughness:.6});
   const cmats = fAlongX ? [brand,brand,white,brand,cmat,cmat] : [cmat,cmat,white,brand,brand,brand];
-  box(fAlongX?1.7:.6, 1.05, fAlongX?.6:1.7, cmats, fx*(w/2-1.1), .08+.525, fz*(d/2-1.1), g);
+  (st.solid||(st.solid=[])).push(box(fAlongX?1.7:.6, 1.05, fAlongX?.6:1.7, cmats, fx*(w/2-1.1), .08+.525, fz*(d/2-1.1), g));
   // each stand gets its own furniture and props, on topic (see DECOR)
   if(WOOD.includes(st.id)) st.carpetMat.color.set('#b48a5e');
   const back = st.walls[0], [bx,bz]=DIR[back], bAlongX = bz!==0;
@@ -317,6 +333,10 @@ function buildStand(st){
   st.pin = new THREE.Mesh(new THREE.ConeGeometry(.7,1.6,4), new THREE.MeshStandardMaterial({color:'#ffb400',emissive:'#a86a00'}));
   st.pin.rotation.x = Math.PI; st.pin.position.y = 8.2; st.pin.visible=false; g.add(st.pin);
   scene.add(g); groups.push(g);
+  g.updateMatrixWorld(true);
+  for(const o of st.solid) SOLID.push(new THREE.Box3().setFromObject(o));
+  for(const o of st.props||[]){ const b=new THREE.Box3().setFromObject(o), sz=b.getSize(new THREE.Vector3());
+    if(sz.x*sz.z < 7 && b.min.y < 1) SOLID.push(b); }     // skip big overhead things (screen canopy)
 }
 STANDS.forEach(buildStand);
 
@@ -352,6 +372,7 @@ const V=[[718,522,700,525],[722,524,718,522],[716,560,700,560],[728,600,760,600]
          [660,596,660,620],[700,716,700,700],[760,598,760,620],[730,690,760,690],[718,640,700,640],[725,642,718,640]];
 for(const [px,py,tx,ty] of V){
   const x=px*S, z=py*S;
+  SOLID.push(new THREE.Box3(new THREE.Vector3(x-.22,0,z-.22), new THREE.Vector3(x+.22,1.8,z+.22)));
   person(scene, x, z, look(x,z,tx*S,ty*S), {shirt:pickR(SHIRT), pants:pickR(PANTS), skin:pickR(SKIN), hair:pickR(HAIR),
     long:rnd()<.35, bag:rnd()<.35?pickR(['#3a2d22','#1d1f22','#7a6a55']):null, h:.92+rnd()*.12});
 }
@@ -379,8 +400,8 @@ function openStand(st){
   // look straight at the LED video wall (the stand's back wall)
   const [bx,bz]=DIR[st.walls[0]], dist=Math.max(st.w,st.d)*0.6+5;
   const c=st.g.position;
-  flyTo(new THREE.Vector3(c.x-bx*dist+(bz?dist*.2:0), 6.5, c.z-bz*dist+(bx?dist*.2:0)), new THREE.Vector3(c.x+bx*st.w*.3, 1.8, c.z+bz*st.d*.3));
-  panel.style.display='block'; back.style.display='block';
+  if(!walk.on) flyTo(new THREE.Vector3(c.x-bx*dist+(bz?dist*.2:0), 6.5, c.z-bz*dist+(bx?dist*.2:0)), new THREE.Vector3(c.x+bx*st.w*.3, 1.8, c.z+bz*st.d*.3));
+  panel.style.display='block'; if(!walk.on) back.style.display='block';
   panel.innerHTML=`<header style="background:${st.color}"><button id="x">✕</button><h2>${st.name}</h2><div>${st.cat} · ${st.tag}</div></header>
   <div class="body"><div class="demo">DEMO · sample content, not from the exhibitor</div>
   ${st.yt ? `<a class="vid" href="https://www.youtube.com/watch?v=${st.yt}" target="_blank" rel="noopener" style="height:180px;background:#000 url(yt/${st.id}.jpg) center/cover;text-decoration:none"><span style="background:#f00;color:#fff;border-radius:12px;width:60px">▶</span><small style="background:rgba(0,0,0,.6);padding:3px 8px;border-radius:4px">${st.ytTitle}</small></a>
@@ -425,7 +446,7 @@ function playWall(st){
             onStateChange:e=>{ if(wall===w && e.data===1) st.scr.material=holeMat },   // show the hole only once it is really playing
             onError:()=>{ if(wall===w) stopWall() }}});
 }
-function closePanel(){panel.style.display='none'; stopWall()}
+function closePanel(){panel.style.display='none'; if(!(walk.on && walk.at && wall && wall.st===walk.at)) stopWall()}
 back.onclick=()=>{closePanel(); back.style.display='none'; flyTo(HOME.pos.clone(),HOME.tgt.clone())};
 
 // clic y hover sobre stands
@@ -440,15 +461,87 @@ cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 cv.addEventListener('pointerup',e=>{ if(down && Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const st=pick(e); if(st) openStand(st)} down=null});
 cv.addEventListener('pointermove',e=>{ const st=pick(e); if(st!==hover){ if(hover) hover.carpetMat.emissive.set('#000'); hover=st; if(st) st.carpetMat.emissive.set('#3a3a20'); cv.style.cursor=st?'pointer':'grab'} });
 
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);cssR.setSize(innerWidth,innerHeight)});
-window.__feria = {STANDS, openStand, camera, renderer};
+// ---------- walk mode: first person at eye height ----------
+const walk={on:false, pending:false, yaw:0, pitch:0, keys:{}, at:null, bob:0, drag:null};
+const EYE=1.65, RAD=.3, SPEED=3.2;
+const BOUNDS={x0:615*S, x1:805*S, z0:480*S, z1:730*S};
+const walkUI=$('#walkUI'), here=$('#here');
+function blocked(x,z){
+  if(x<BOUNDS.x0||x>BOUNDS.x1||z<BOUNDS.z0||z>BOUNDS.z1) return true;
+  for(const b of SOLID) if(x>b.min.x-RAD && x<b.max.x+RAD && z>b.min.z-RAD && z<b.max.z+RAD) return true;
+  return false;
+}
+function startWalk(){
+  closePanel(); back.style.display='none';
+  const p=new THREE.Vector3(722*S, EYE, 492*S);            // entrance of the aisle between both rows
+  walk.yaw=Math.PI; walk.pitch=-.05; walk.pending=true;   // looking down the aisle
+  const fwd=new THREE.Vector3(-Math.sin(walk.yaw),0,-Math.cos(walk.yaw));
+  const tg=p.clone().addScaledVector(fwd,8); tg.y-=.6; flyTo(p, tg);
+  document.body.classList.add('walking'); walkUI.style.display='block';
+  $('#hint').textContent='W A S D or arrows to walk · drag to look around · click a stand for info';
+}
+function beginWalk(){ walk.pending=false; walk.on=true; controls.enabled=false; camera.near=.1; camera.updateProjectionMatrix() }
+function exitWalk(){
+  walk.on=false; walk.pending=false; walk.keys={}; setAt(null); closePanel(); stopWall();
+  document.body.classList.remove('walking'); walkUI.style.display='none';
+  $('#hint').textContent='Drag to rotate · scroll to zoom · click a stand';
+  const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
+  controls.target.copy(camera.position).addScaledVector(fwd,6);
+  controls.enabled=true; camera.near=.3; camera.updateProjectionMatrix();
+  flyTo(HOME.pos.clone(),HOME.tgt.clone());
+}
+$('#walkBtn').onclick=startWalk; $('#exitWalk').onclick=exitWalk;
+// which stand am I standing in? (its carpet, a bit enlarged)
+function standAt(x,z){ for(const st of STANDS){ const c=st.g.position; if(Math.abs(x-c.x)<st.w/2+.3 && Math.abs(z-c.z)<st.d/2+.3) return st } return null }
+function setAt(st){
+  if(st===walk.at) return; walk.at=st;
+  if(st){ here.textContent=`You are at ${st.name} · open stand info`; here.style.background=st.color; here.style.display='block';
+    here.onclick=()=>openStand(st); if(!(wall && wall.st===st)) playWall(st); }
+  else { here.style.display='none'; if(panel.style.display!=='block') stopWall(); }
+}
+const KEYS={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r'};
+addEventListener('keydown',e=>{ if(!walk.on || e.target.tagName==='INPUT') return;
+  const k=KEYS[e.code]; if(k){walk.keys[k]=true; e.preventDefault()}
+  if(e.code==='Escape') exitWalk(); if(e.code==='KeyE' && walk.at) openStand(walk.at) });
+addEventListener('keyup',e=>{ const k=KEYS[e.code]; if(k) walk.keys[k]=false });
+addEventListener('blur',()=>walk.keys={});
+for(const b of document.querySelectorAll('#pad button')){
+  const k=b.dataset.k, on=e=>{e.preventDefault(); walk.keys[k]=true}, off=()=>walk.keys[k]=false;
+  b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off);
+}
+// drag to look (mouse or finger)
+cv.addEventListener('pointerdown',e=>{ if(walk.on) walk.drag=[e.clientX,e.clientY] });
+addEventListener('pointerup',()=>walk.drag=null);
+addEventListener('pointermove',e=>{ if(!walk.on||!walk.drag) return;
+  const dx=e.clientX-walk.drag[0], dy=e.clientY-walk.drag[1]; walk.drag=[e.clientX,e.clientY];
+  walk.yaw+=dx*.0045; walk.pitch=Math.max(-1.1,Math.min(.9,walk.pitch+dy*.0035)); });
+function stepWalk(dt){
+  const K=walk.keys, f=(K.f?1:0)-(K.b?1:0), r=(K.r?1:0)-(K.l?1:0);
+  if(f||r){
+    const n=Math.hypot(f,r), sp=SPEED*dt/n, sy=Math.sin(walk.yaw), cy=Math.cos(walk.yaw);
+    const dx=(-sy*f+cy*r)*sp, dz=(-cy*f-sy*r)*sp, p=camera.position;
+    if(!blocked(p.x+dx,p.z)) p.x+=dx;            // slide along walls
+    if(!blocked(p.x,p.z+dz)) p.z+=dz;
+    walk.bob+=dt*9;
+  }
+  camera.position.y=EYE+Math.sin(walk.bob)*.025;
+  camera.rotation.set(walk.pitch,walk.yaw,0,'YXZ');
+  setAt(standAt(camera.position.x,camera.position.z));
+}
 
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);cssR.setSize(innerWidth,innerHeight)});
+window.__feria = {STANDS, openStand, camera, renderer, walk, startWalk, SOLID};
+
+let last=0;
 renderer.setAnimationLoop(t=>{
+  const dt=Math.min(.05,(t-last)/1000); last=t;
   if(fly){ let k=Math.min(1,(t-fly.s)/1000); k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p1,k); controls.target.lerpVectors(fly.t0,fly.t1,k); if(k>=1) fly=null }
   for(const st of STANDS){ if(st.pin.visible){st.pin.position.y=8.2+Math.sin(t/300)*.35; st.pin.rotation.y=t/600} }
   if(!(drawVideo.last>t-80)){ drawVideo.last=t; VIDS.forEach(v=>drawVideo(v,t)); }
-  controls.update(); renderer.render(scene,camera); if(wall) cssR.render(cssScene,camera);
+  if(!fly && walk.pending) beginWalk();
+  if(walk.on) stepWalk(dt); else controls.update();
+  renderer.render(scene,camera); if(wall) cssR.render(cssScene,camera);
 });
 </script>
 </body>
