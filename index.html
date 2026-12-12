@@ -192,6 +192,42 @@ function textTex(text, bg, fg, W, H, sub){
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const shade = (hex,k)=>'#'+new THREE.Color(hex).multiplyScalar(k).getHexString();
+// ---- real brand assets (brand/<id>/logo.*, photo1..3.jpg), drawn into canvas textures once they load ----
+const ART={};   // id -> {logo:Image, logoOnDark, photos:[Image]}
+function loadImg(src){ const im=new Image(); im.src=src; return im }
+function onReady(ims,fn){ const go=()=>fn(); for(const im of ims) if(im && !im.complete) im.addEventListener('load',go); go() }
+const ok=im=>im && im.complete && im.naturalWidth>0;
+function fitDraw(g,im,x,y,w,h,cover){ const r=im.naturalWidth/im.naturalHeight; let dw=w, dh=w/r; if(cover? dh<h : dh>h){ dh=h; dw=h*r }
+  g.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh) }
+function coverDraw(g,im,x,y,w,h){ g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip(); fitDraw(g,im,x,y,w,h,true); g.restore() }
+// a logo plate: logo on white (or on the brand colour when the logo is light), name text until it loads
+function logoTex(st,W,H,{bg='#fff',fg=st.color,pad=.14}={}){
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+  const A=ART[st.id]; if(A && A.logoOnDark && bg==='#fff'){ bg=st.color }
+  const draw=()=>{ const g=c.getContext('2d'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+    if(A && ok(A.logo)) fitDraw(g,A.logo,W*pad,H*pad,W*(1-2*pad),H*(1-2*pad));
+    else { g.fillStyle=fg; g.textAlign='center'; g.textBaseline='middle'; let fs=H*.5; g.font=`700 ${fs}px Helvetica,Arial`;
+      while(g.measureText(st.name).width>W*.88&&fs>8){fs-=2; g.font=`700 ${fs}px Helvetica,Arial`} g.fillText(st.name,W/2,H/2) }
+    t.needsUpdate=true };
+  onReady(A?[A.logo]:[],draw); return t }
+// back-wall graphic: brand gradient, logo plate top-left, tagline, and product photos on the parts the LED wall does not cover
+function wallTex(st,L,H,hole){
+  const ppm=110, W=Math.round(L*ppm), HH=Math.round(H*ppm), c=document.createElement('canvas'); c.width=W; c.height=HH;
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; const A=ART[st.id];
+  const draw=()=>{ const g=c.getContext('2d'), gr=g.createLinearGradient(0,0,W,HH); gr.addColorStop(0,st.color); gr.addColorStop(1,shade(st.color,.55)); g.fillStyle=gr; g.fillRect(0,0,W,HH);
+    const ph=A?A.photos.filter(ok):[];
+    // free strips left and right of the LED wall (hole = width in metres of the LED wall, centred) or the whole wall
+    const strips = hole ? [[0,(L-hole)/2],[(L+hole)/2,L]] : [[0,L]];
+    let k=0;
+    for(const [a,b] of strips){ const sw=(b-a)*ppm; if(sw<60) continue;
+      if(ph.length){ const im=ph[k++%ph.length]; const x=a*ppm+18, y=HH*.30, w=sw-36, h=HH*.62; coverDraw(g,im,x,y,w,h); g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=6; g.strokeRect(x,y,w,h) } }
+    // logo plate across the top
+    const pw=Math.min(W*.5, 520), plh=HH*.2; g.fillStyle=(A&&A.logoOnDark)?shade(st.color,.4):'#fff'; g.fillRect(18,18,pw,plh);
+    if(A && ok(A.logo)) fitDraw(g,A.logo,30,26,pw-24,plh-16);
+    else { g.fillStyle=st.color; g.font=`700 ${plh*.45}px Helvetica,Arial`; g.textBaseline='middle'; g.fillText(st.name,34,18+plh/2) }
+    g.fillStyle='#fff'; g.font=`600 ${HH*.06}px Helvetica,Arial`; g.textBaseline='alphabetic'; g.fillText(st.tag, 30+pw, 18+plh*.62);
+    t.needsUpdate=true };
+  onReady(A?[A.logo,...A.photos]:[],draw); return t }
 const white = new THREE.MeshStandardMaterial({color:'#f6f6f4', roughness:.85});
 const alu = new THREE.MeshStandardMaterial({color:'#b9bfc5', roughness:.4, metalness:.6});
 function box(w,h,d,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
@@ -308,7 +344,8 @@ function buildStand(st){
   for(const side of st.walls){
     const [dx,dz]=DIR[side], alongX = dz!==0, L = alongX? w : d, t=.1;
     const wall = box(alongX?L:t, H, alongX?t:L, white, dx*(w/2-t/2), H/2+.08, dz*(d/2-t/2), g); (st.solid||(st.solid=[])).push(wall);
-    const gm = new THREE.MeshStandardMaterial({map:textTex(st.name,[st.color,shade(st.color,.55)],'#fff',Math.round(L*110),330,st.tag), roughness:.7});
+    const hole = side===st.walls[0] ? Math.min(L-1.2,4.0)+.3 : 0;
+    const gm = new THREE.MeshStandardMaterial({map:wallTex(st,L-.3,H-.3,hole), roughness:.7});
     const gp = new THREE.Mesh(new THREE.PlaneGeometry(L-.3,H-.3), gm);
     gp.position.set(dx*(w/2-t-.01), H/2+.08, dz*(d/2-t-.01)); gp.rotation.y = Math.atan2(-dx,-dz); g.add(gp);
     // big LED video wall on the first wall, small screen on the others
@@ -330,20 +367,20 @@ function buildStand(st){
   for(const side of ['n','s','e','w']){
     if(st.walls.includes(side)) continue;
     const [dx,dz]=DIR[side], alongX = dz!==0, L = alongX? w : d;
-    const tm = new THREE.MeshStandardMaterial({map:textTex(st.name,'#ffffff',st.color,Math.round(L*120),64), roughness:.8});
+    const tm = new THREE.MeshStandardMaterial({map:logoTex(st,Math.round(L*120),60,{pad:.1}), roughness:.8});
     const mats = alongX ? [white,white,white,white,tm,tm] : [tm,tm,white,white,white,white];
     box(alongX?L:.1, .5, alongX?.1:L, mats, dx*(w/2-.05), H+.33, dz*(d/2-.05), g);
   }
   // cubo colgante en stands grandes
   if(w*d > 30){
-    const cm = new THREE.MeshStandardMaterial({map:textTex(st.name,st.color,'#fff',512,256), roughness:.7});
+    const cm = new THREE.MeshStandardMaterial({map:logoTex(st,512,256), roughness:.7});
     const cube = box(2.6,1.3,2.6,[cm,cm,brand,brand,cm,cm],0,5.4,0,g);
     for(const sx of [-1,1]) for(const sz of [-1,1]){const wire=box(.015,3,.015,alu,sx*1.2,7.5,sz*1.2,g); wire.castShadow=false}
     st.cube = cube;
   }
   // mostrador hacia el lado principal
   const [fx,fz]=DIR[st.front], fAlongX = fz!==0;
-  const cmat = new THREE.MeshStandardMaterial({map:textTex(st.name,st.color,'#fff',360,200), roughness:.6});
+  const cmat = new THREE.MeshStandardMaterial({map:logoTex(st,360,200,{pad:.16}), roughness:.6});
   const cmats = fAlongX ? [brand,brand,white,brand,cmat,cmat] : [cmat,cmat,white,brand,brand,brand];
   (st.solid||(st.solid=[])).push(box(fAlongX?1.7:.6, 1.05, fAlongX?.6:1.7, cmats, fx*(w/2-1.1), .08+.525, fz*(d/2-1.1), g));
   // each stand gets its own furniture and props, on topic (see DECOR)
@@ -364,6 +401,23 @@ function buildStand(st){
   for(const o of st.props||[]){ const b=new THREE.Box3().setFromObject(o), sz=b.getSize(new THREE.Vector3());
     if(sz.x*sz.z < 7 && b.min.y < 1) SOLID.push(b); }     // skip big overhead things (screen canopy)
 }
+// real brand colours + assets (filled from the companies' official sites; skipped in ?promo)
+// colours read from each official logo file / site CSS (Dec 2026); Plantanova: no official site found, keeps its placeholder
+const ph3=['p1.jpg','p2.jpg','p3.jpg'];
+const BRAND = {
+  netafim:  {primary:'#181f4e', accent:'#0a7dd6', logo:'logo.png', photos:ph3},
+  priva:    {primary:'#051d34', accent:'#00bf72', logo:'logo.svg', photos:ph3},
+  haifa:    {primary:'#00854c', accent:'#fd7800', logo:'logo.svg', photos:['p1.jpg','p2.jpg']},
+  inverca:  {primary:'#00833e', accent:'#b0b40d', logo:'logo.png', photos:ph3},
+  rijkzwaan:{primary:'#1b5023', accent:'#e79d16', logo:'logo.svg', photos:ph3},
+  svensson: {primary:'#595a59', accent:'#648e94', logo:'logo.svg', photos:ph3},
+  ridder:   {primary:'#18572d', accent:'#94ba58', logo:'logo.svg', photos:ph3},
+  mucci:    {primary:'#76bb3a', accent:'#646569', logo:'logo.png', photos:ph3},
+};
+for(const id in BRAND) BRAND[id].carpet=shade(BRAND[id].primary,.55);
+if(!PROMO) for(const st of STANDS){ const b=BRAND[st.id]; if(!b) continue;
+  st.color=b.primary; if(b.carpet) st.carpet=b.carpet;
+  ART[st.id]={logo:b.logo?loadImg(`brand/${st.id}/${b.logo}`):null, logoOnDark:!!b.logoOnDark, photos:(b.photos||[]).map(p=>loadImg(`brand/${st.id}/${p}`))}; }
 STANDS.forEach(buildStand);
 
 // ---------- info robots: one host per stand + a few in the aisles; click one to ask it things ----------
@@ -446,6 +500,7 @@ function openStand(st){
   ${st.yt ? `<a class="vid" href="https://www.youtube.com/watch?v=${st.yt}" target="_blank" rel="noopener" style="height:180px;background:#000 url(yt/${st.id}.jpg) center/cover;text-decoration:none"><span style="background:#f00;color:#fff;border-radius:12px;width:60px">▶</span><small style="background:rgba(0,0,0,.6);padding:3px 8px;border-radius:4px">${st.ytTitle}</small></a>
   <div style="font-size:12px;color:#46525e;margin-top:4px">Real video from their YouTube channel · <a href="https://www.youtube.com/watch?v=${st.yt}" target="_blank" rel="noopener">open on YouTube ↗</a></div>`
   : `<div class="vid" style="background:linear-gradient(135deg,${shade(st.color,.35)},${st.color})" data-t="No video uploaded yet (demo)"><span>▶</span><small>Video coming soon</small></div>`}
+  ${ART[st.id]&&ART[st.id].photos.length ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">${ART[st.id].photos.map(im=>`<a href="${im.src}" target="_blank" rel="noopener"><img src="${im.src}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block"></a>`).join('')}</div>` : ''}
   <div style="font-size:13px;color:#46525e;margin:8px 0 6px">Stand ≈ ${st.w.toFixed(0)} × ${st.d.toFixed(0)} m · aisle 400. The exhibitor shows whatever they want here: videos, products, datasheets and price list.</div>
   ${st.prods.map((p,i)=>`<div class="prod"><i style="background:${i%2?shade(st.color,1.3):st.color}"></i><div><b>${p}</b><em>Datasheet · price: set by the exhibitor</em></div></div>`).join('')}
   <div style="font-size:13px;font-weight:600;margin:12px 0 4px">Book a meeting at the stand</div>
