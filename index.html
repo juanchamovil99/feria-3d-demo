@@ -80,7 +80,7 @@
   <button id="walkBtn">🚶 Walk the fair</button>
 </div>
 <div id="chat">
-  <header id="chatHead"><div class="bot-ic">🤖</div><b id="chatTitle">Fair info robot<small>Ask me anything about the fair</small></b><button id="chatX">✕</button></header>
+  <header id="chatHead"><div class="bot-ic">🤖</div><b id="chatTitle">Fair info robot<small>Ask me anything about the fair</small></b><span id="chatAI" style="display:none;background:rgba(255,255,255,.25);font-size:11px;padding:2px 7px;border-radius:10px">AI</span><button id="chatVoice" style="display:none" title="Robot voice on/off">🔈</button><button id="chatX">✕</button></header>
   <div id="msgs"></div>
   <div id="chips"></div>
   <form id="chatForm"><input id="chatIn" autocomplete="off" placeholder="Type a question… (English or Spanish)"><button>Send</button></form>
@@ -561,9 +561,50 @@ function answer(q){
   say(L(`I don't have that yet. In this block you'll find irrigation, young plants, climate control, fertilizers, greenhouses, seeds, screens, drives and a grower. Try "who sells drip irrigation?"`,
         `Eso aún no lo sé. En este bloque hay riego, plantas jóvenes, control de clima, fertilizantes, invernaderos, semillas, pantallas, motores y un productor. Prueba "¿quién vende riego por goteo?"`));
 }
-function ask(q){ if(!q.trim()) return; say(q.replace(/</g,'&lt;'),[],'me'); setTimeout(()=>answer(q),350) }
+// ---- real AI when the page runs inside Claude (artifact): Claude answers with the fair's data and can move you ----
+let AI=null, TTS=null, speakOn=false, hist=[], busy=false;
+(function waitClaude(n){ if(window.claude && window.claude.use){
+    claude.use('sample').then(s=>{ AI=s; aiBadge() }).catch(()=>{});
+    claude.use('tts').then(t=>{ TTS=t; $('#chatVoice').style.display=t?'':'none' }).catch(()=>{});
+  } else if(n<20) setTimeout(()=>waitClaude(n+1),300) })(0);
+function aiBadge(){ $('#chatAI').style.display=AI?'':'none' }
+const FAIR=JSON.stringify({
+  fair:'Online horticulture trade fair (DEMO), aisle 400 block. Open 24/7 all year. Live talks (demo): Tue 10:00 Heating with less gas; Tue 16:00 Comparing irrigation quotes; Wed 10:00 Screens: real winter savings; Thu 16:00 Panel: building a greenhouse from scratch.',
+  exhibitor_offer:'An online stand costs from 200 EUR per year (demo price): logo, video, products, meeting booking, robot. A physical stand at a big show usually costs 10,000-30,000 EUR with build, travel and staff.',
+  stands:STANDS.map(st=>({id:st.id,name:st.name,category:st.cat,tagline:st.tag,products:st.prods,video:st.ytTitle||null,size_m:`${st.w.toFixed(0)}x${st.d.toFixed(0)}`,location:where(st,false)}))});
+function prompt(){
+  const R=chatR, me=R&&R.st? `You are the host robot of the ${R.st.name} stand (id ${R.st.id}). Speak as that company's friendly stand robot ("we"), but you may point to other stands when asked.`
+                            : `You are an info robot standing in the aisle of the fair. You help visitors find who sells what.`;
+  return `${me}
+You live inside a 3D online trade fair for greenhouse horticulture. Answer the visitor in THEIR language (Spanish or English, match them). Be warm, short and useful: at most 3 sentences, plain text, no markdown, no lists.
+Use ONLY the fair data below for exhibitors, products, prices and schedule. Never invent products, prices, delivery times or specs: if it is not in the data, say you don't know and suggest booking a meeting with the exhibitor. General horticulture knowledge (what drip irrigation is, why screens save energy) is fine, briefly.
+This is a demo: the companies are examples, not confirmed exhibitors; say so only if asked.
+Tools: when the visitor wants to go to / see / visit a stand, call go_to_stand. When they want its video, a meeting, a quote or the price list, call open_stand. After a tool call, confirm in one short sentence.
+FAIR DATA: ${FAIR}`;
+}
+const TOOLS=[
+  {name:'go_to_stand', description:'Move the visitor in front of a stand in the 3D fair.', inputSchema:{type:'object',properties:{id:{type:'string',description:'stand id'}},required:['id']},
+   execute:({id})=>{ const st=STANDS.find(s=>s.id===id); if(!st) throw new Error('unknown stand id'); goTo(st); return {ok:true,stand:st.name} }},
+  {name:'open_stand', description:'Open a stand\'s info panel: video, products, meeting slots, price list request.', inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
+   execute:({id})=>{ const st=STANDS.find(s=>s.id===id); if(!st) throw new Error('unknown stand id'); openStand(st); return {ok:true,stand:st.name} }}];
+async function aiAnswer(q){
+  busy=true; const d=document.createElement('div'); d.className='m bot'; d.textContent='…'; msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight;
+  hist.push({role:'user',content:q});
+  const input=[{role:'user',content:prompt()+'\n\nVisitor: '+hist[0].content}, ...hist.slice(1)];
+  try{
+    const r=await AI(input,{modelTier:'quick',cache:false,tools:TOOLS,onText:({text})=>{ d.textContent=text; msgs.scrollTop=msgs.scrollHeight }});
+    d.textContent=r.text||d.textContent; hist.push({role:'assistant',content:d.textContent});
+    if(speakOn && TTS) TTS.speak(d.textContent,{voice:'glassy'}).catch(()=>{});
+  }catch(e){
+    d.remove(); hist.pop();
+    if(e&&e.code==='not_granted'){ AI=null; aiBadge() }
+    answer(q); if(e&&e.code==='rate_limited') toast('AI busy, simple answer instead');
+  }
+  busy=false;
+}
+function ask(q){ if(!q.trim()||busy) return; say(q.replace(/</g,'&lt;'),[],'me'); if(AI) aiAnswer(q); else setTimeout(()=>answer(q),350) }
 function openChat(R){
-  chatR=R; msgs.innerHTML=''; chat.style.display='flex';
+  chatR=R; msgs.innerHTML=''; hist=[]; chat.style.display='flex';
   const col=R.st?R.st.color:'#c98a00'; $('#chatHead').style.background=col;
   $('#chatTitle').innerHTML=R.st? `${R.st.name} robot<small>Ask me about this stand</small>` : `Fair info robot<small>Ask me anything about the fair</small>`;
   if(R.st){ say(`Hi! I'm the ${R.st.name} robot. Ask me about our products, our video or book a meeting. <i>(¿Español? Escríbeme en español.)</i>`);
@@ -572,7 +613,8 @@ function openChat(R){
     setChips(['Who sells drip irrigation?','¿Quién vende semillas?','Climate computer','How much is a stand?','Talks today']) }
   setTimeout(()=>$('#chatIn').focus(),50);
 }
-$('#chatX').onclick=()=>{chat.style.display='none'; chatR=null};
+$('#chatX').onclick=()=>{chat.style.display='none'; chatR=null; if(TTS) TTS.stop()};
+$('#chatVoice').onclick=()=>{ speakOn=!speakOn; $('#chatVoice').textContent=speakOn?'🔊':'🔈'; if(!speakOn&&TTS) TTS.stop() };
 $('#chatForm').onsubmit=e=>{e.preventDefault(); const i=$('#chatIn'); ask(i.value); i.value=''};
 
 // ---------- walk mode: first person at eye height ----------
