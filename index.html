@@ -141,6 +141,11 @@ const VIDEOS = {
  ridder:['Sut4ovxtZss','Drive System for poly and glass greenhouses by Ridder'],
  mucci:['dXvVb5mk_rI','Greenhouse Grown: The Mucci Farms Story'],
 };
+// ?promo: invented exhibitors, no real videos or floor plan, for social media images (no real brands)
+const PROMO = new URLSearchParams(location.search).has('promo');
+if(PROMO){ const fake={netafim:'GotaSur Riego',plantanova:'Semillero Levante',priva:'ClimaTec',haifa:'NutriVerde',inverca:'Invernaderos del Sol',
+  rijkzwaan:'Semillas Alba',svensson:'Pantallas Térmicas',ridder:'MotorInver',mucci:'Huerta Viva'};
+  for(const st of STANDS) st.name=fake[st.id]||st.name; for(const k in VIDEOS) delete VIDEOS[k]; }
 for(const st of STANDS){ const y=VIDEOS[st.id]; if(!y) continue; st.yt=y[0]; st.ytTitle=y[1];
   st.img=new Image(); st.img.src=`yt/${st.id}.jpg`; }
 const PLAN = {w:2000, h:1325};
@@ -170,9 +175,9 @@ Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:10,far
 sun.shadow.bias = -0.0005;
 
 // suelo = el plano real de la feria
-const tex = new THREE.TextureLoader().load('plano.webp');
-tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(PLAN.w*S, PLAN.h*S), new THREE.MeshLambertMaterial({map:tex}));
+const tex = PROMO ? null : new THREE.TextureLoader().load('plano.webp');
+if(tex){ tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; }
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(PLAN.w*S, PLAN.h*S), new THREE.MeshLambertMaterial(tex?{map:tex}:{color:'#d9d6cf'}));
 floor.rotation.x = -Math.PI/2; floor.position.set(PLAN.w*S/2, 0, PLAN.h*S/2); floor.receiveShadow = true; scene.add(floor);
 
 // ---------- utilidades ----------
