@@ -42,6 +42,21 @@
   .vid small{color:#fff;opacity:.9}
   .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
   .slots button{background:#eef2f6;font-size:12px;padding:7px 4px}
+  #chat{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:380px;max-width:calc(100% - 24px);height:440px;max-height:calc(100% - 110px);background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:6;display:none;flex-direction:column;overflow:hidden}
+  #chat header{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff}
+  #chat header b{flex:1;font-size:14px} #chat header small{color:#fff;opacity:.85;display:block;font-size:11px;font-weight:400}
+  #chat header button{background:rgba(255,255,255,.25);color:#fff;padding:3px 9px}
+  .bot-ic{width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:17px}
+  #msgs{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:7px;background:#f4f6f8}
+  .m{max-width:85%;padding:8px 11px;border-radius:12px;font-size:13px;line-height:1.4}
+  .m.bot{background:#fff;align-self:flex-start;border:1px solid #e1e7ed;border-bottom-left-radius:3px}
+  .m.me{background:#1c2530;color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+  .m .act{display:inline-block;margin:6px 6px 0 0;background:#eef2f6;color:#1c2530;padding:5px 9px;font-size:12px;border-radius:14px;cursor:pointer}
+  #chips{display:flex;gap:5px;overflow-x:auto;padding:7px 10px 0;background:#fff}
+  #chips button{white-space:nowrap;background:#eef2f6;font-size:12px;padding:5px 10px;border-radius:14px}
+  #chatForm{display:flex;gap:6px;padding:8px 10px 10px;background:#fff}
+  #chatForm input{flex:1;font:inherit;font-size:13px;padding:8px 10px;border:1px solid #d7dee5;border-radius:8px}
+  #chatForm button{background:#1c2530;color:#fff}
   #walkBtn{width:100%;margin-top:8px;background:#1c2530;color:#fff;font-weight:600}
   #walkUI{display:none}
   #pad{position:fixed;left:16px;bottom:16px;z-index:5;display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -64,6 +79,12 @@
   <div id="list"></div>
   <button id="walkBtn">🚶 Walk the fair</button>
 </div>
+<div id="chat">
+  <header id="chatHead"><div class="bot-ic">🤖</div><b id="chatTitle">Fair info robot<small>Ask me anything about the fair</small></b><button id="chatX">✕</button></header>
+  <div id="msgs"></div>
+  <div id="chips"></div>
+  <form id="chatForm"><input id="chatIn" autocomplete="off" placeholder="Type a question… (English or Spanish)"><button>Send</button></form>
+</div>
 <div id="walkUI">
   <button id="exitWalk">✕ Exit walk</button>
   <div id="pad"><span></span><button data-k="f">▲</button><span></span><button data-k="l">◀</button><button data-k="b">▼</button><button data-k="r">▶</button></div>
@@ -73,7 +94,7 @@
 <div id="panel"></div>
 <button id="back">← View the whole fair</button>
 <div id="toast"></div>
-<div id="hint">Drag to rotate · scroll to zoom · click a stand</div>
+<div id="hint">Drag to rotate · scroll to zoom · click a stand or a robot to ask it</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -340,41 +361,50 @@ function buildStand(st){
 }
 STANDS.forEach(buildStand);
 
-// ---------- people: a few, with legs, arms, hair and clothes ----------
-const PG = {leg:new THREE.CylinderGeometry(.065,.055,.82,10), shoe:new THREE.BoxGeometry(.1,.07,.24),
-  torso:new THREE.CylinderGeometry(.17,.14,.6,14), arm:new THREE.CylinderGeometry(.048,.04,.6,8),
-  hand:new THREE.SphereGeometry(.045,8,6), neck:new THREE.CylinderGeometry(.05,.055,.1,8),
-  head:new THREE.SphereGeometry(.11,16,12), hair:new THREE.SphereGeometry(.118,16,10,0,Math.PI*2,0,Math.PI*.55),
-  long:new THREE.BoxGeometry(.2,.26,.07), bag:new THREE.BoxGeometry(.06,.28,.34)};
-const MC = {}; const mat = c => MC[c] || (MC[c]=new THREE.MeshStandardMaterial({color:c, roughness:.85}));
-function person(parent, x, z, face, o={}){
-  const p=new THREE.Group(), sh=mat(o.shirt||'#4a6fa5'), pa=mat(o.pants||'#2d3440'), sk=mat(o.skin||'#d9b08c'), hr=mat(o.hair||'#3b2a1e');
-  const add=(geo,m,x,y,z,rz=0,sc)=>{const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.rotation.z=rz; if(sc) k.scale.set(...sc); k.castShadow=true; p.add(k); return k};
-  for(const s of [-1,1]){ add(PG.leg,pa,s*.09,.41,0); add(PG.shoe,mat('#1d1f22'),s*.09,.035,.04); }
-  add(PG.torso,sh,0,1.12,0,0,[1,1,.62]);
-  for(const s of [-1,1]){ add(PG.arm,sh,s*.215,1.13,0,s*.07); add(PG.hand,sk,s*.235,.8,0); }
-  add(PG.neck,sk,0,1.46,0); add(PG.head,sk,0,1.58,0,0,[1,1.1,1]); add(PG.hair,hr,0,1.6,-.01);
-  if(o.long) add(PG.long,hr,0,1.47,-.08);
-  if(o.bag) add(PG.bag,mat(o.bag),.29,.95,0);
-  p.scale.setScalar(o.h||1); p.position.set(x,0,z); p.rotation.y=face; parent.add(p); return p;
-}
-const SKIN=['#e0b896','#c68f6a','#8d5a3b','#f0cdb0','#b07a55'], HAIR=['#2b1d14','#6b4a2b','#151515','#a08560','#8a8a8a'];
-const SHIRT=['#f2f2f2','#2f3e56','#7b8a99','#a3463c','#d8cfc0','#3f5e4a','#1f2a36'], PANTS=['#2d3440','#45505c','#1b1e22','#6b5b45','#273a5c'];
-let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, pickR=a=>a[Math.floor(rnd()*a.length)];
+// ---------- info robots: one host per stand + a few in the aisles; click one to ask it things ----------
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const look=(x,z,tx,tz)=>Math.atan2(tx-x,tz-z);
-// one staff member per stand, behind the counter, in the company colour
-for(const st of STANDS){
-  const [fx,fz]=DIR[st.front], x=fx*(st.w/2-1.8), z=fz*(st.d/2-1.8);
-  person(st.g, x, z, Math.atan2(fx,fz), {shirt:st.color, pants:'#22262b', skin:pickR(SKIN), hair:pickR(HAIR), long:rnd()<.4, h:.95+rnd()*.08});
+const RG={base:new THREE.CylinderGeometry(.3,.34,.12,28), body:new THREE.LatheGeometry([[0,0],[.27,0],[.29,.12],[.27,.5],[.21,.78],[.16,.86],[0,.86]].map(p=>new THREE.Vector2(...p)),28),
+  neck:new THREE.CylinderGeometry(.06,.08,.1,14), head:new THREE.SphereGeometry(.2,28,20), visor:new THREE.SphereGeometry(.202,28,16,-Math.PI*.36+Math.PI/2,Math.PI*.72,Math.PI*.3,Math.PI*.36),
+  eye:new THREE.CircleGeometry(.028,16), ear:new THREE.CylinderGeometry(.045,.045,.05,16).rotateZ(Math.PI/2), arm:new THREE.CapsuleGeometry(.045,.3,4,10),
+  screen:new THREE.PlaneGeometry(.3,.2), ring:new THREE.TorusGeometry(.31,.012,8,40).rotateX(Math.PI/2)};
+const RM={white:new THREE.MeshStandardMaterial({color:'#f4f6f8',roughness:.32,metalness:.05}), dark:new THREE.MeshStandardMaterial({color:'#2a2f36',roughness:.5,metalness:.3}),
+  visor:new THREE.MeshStandardMaterial({color:'#0d1117',roughness:.15,metalness:.4}), eye:new THREE.MeshBasicMaterial({color:'#5ee7ff'})};
+function screenTex(color,title,sub){ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d');
+  g.fillStyle='#0d1117'; g.fillRect(0,0,300,200); g.fillStyle=color; g.fillRect(0,0,300,46);
+  g.fillStyle='#fff'; g.textAlign='center'; g.font='700 26px Helvetica,Arial'; g.fillText(title,150,32);
+  g.font='600 40px Helvetica,Arial'; g.fillText('Ask me',150,112); g.font='400 22px Helvetica,Arial'; g.fillStyle='#b8c4d0'; g.fillText(sub,150,160);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t }
+const robots=[];
+function robot(parent,x,z,face,color,st,label){
+  const r=new THREE.Group(), accent=new THREE.MeshStandardMaterial({color,roughness:.4,emissive:color,emissiveIntensity:.35});
+  const add=(geo,m,x,y,z)=>{const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.castShadow=true; r.add(k); return k};
+  add(RG.base,RM.dark,0,.06,0); add(RG.ring,accent,0,.12,0); add(RG.body,RM.white,0,.12,0);
+  const scr=add(RG.screen,new THREE.MeshBasicMaterial({map:screenTex(color,label,st?'about this stand':'about the fair')}),0,.66,.245); scr.rotation.x=-.2; scr.castShadow=false;
+  for(const s of [-1,1]){ const a=add(RG.arm,RM.white,s*.29,.62,0); a.rotation.z=s*.18 }
+  add(RG.neck,RM.dark,0,1.03,0);
+  const head=new THREE.Group(); head.position.y=1.24; r.add(head);
+  const hk=new THREE.Mesh(RG.head,RM.white); hk.scale.set(1,.92,1); hk.castShadow=true; head.add(hk);
+  const v=new THREE.Mesh(RG.visor,RM.visor); v.scale.set(1,.92,1); head.add(v);
+  const eyes=[]; for(const s of [-1,1]){ const e=new THREE.Mesh(RG.eye,RM.eye); e.position.set(s*.065,.01,.2); head.add(e); eyes.push(e) }
+  for(const s of [-1,1]){ const e=new THREE.Mesh(RG.ear,accent); e.position.set(s*.2,0,0); head.add(e) }
+  r.position.set(x,0,z); r.rotation.y=face; parent.add(r);
+  const R={g:r,head,eyes,st,label,phase:rnd()*6.28}; r.traverse(o=>o.userData.robot=R); robots.push(R); return R;
 }
-// a few visitors in the aisles, in pairs or alone, looking at stands or at each other
-const V=[[718,522,700,525],[722,524,718,522],[716,560,700,560],[728,600,760,600],[724,603,728,600],
-         [660,596,660,620],[700,716,700,700],[760,598,760,620],[730,690,760,690],[718,640,700,640],[725,642,718,640]];
-for(const [px,py,tx,ty] of V){
-  const x=px*S, z=py*S;
-  SOLID.push(new THREE.Box3(new THREE.Vector3(x-.22,0,z-.22), new THREE.Vector3(x+.22,1.8,z+.22)));
-  person(scene, x, z, look(x,z,tx*S,ty*S), {shirt:pickR(SHIRT), pants:pickR(PANTS), skin:pickR(SKIN), hair:pickR(HAIR),
-    long:rnd()<.35, bag:rnd()<.35?pickR(['#3a2d22','#1d1f22','#7a6a55']):null, h:.92+rnd()*.12});
+// host robot behind each counter, in the company colour
+for(const st of STANDS){
+  const [fx,fz]=DIR[st.front]; robot(st.g, fx*(st.w/2-1.9), fz*(st.d/2-1.9), Math.atan2(fx,fz), st.color, st, st.name.split(' ')[0]);
+}
+// info robots in the aisles
+for(const [px,py,tx,ty] of [[722,503,722,540],[722,596,700,596],[722,700,722,660]]){
+  const x=px*S, z=py*S; SOLID.push(new THREE.Box3(new THREE.Vector3(x-.4,0,z-.4), new THREE.Vector3(x+.4,1.5,z+.4)));
+  robot(scene, x, z, look(x,z,tx*S,ty*S), '#ffb400', null, 'Fair info');
+}
+function animRobots(t){
+  for(const R of robots){ const k=t/1000+R.phase;
+    R.head.rotation.y=Math.sin(k*.5)*.45; R.head.rotation.x=Math.sin(k*.8)*.05;
+    const blink=(k%4)<.12?.15:1; R.eyes.forEach(e=>e.scale.y=blink);
+    R.g.position.y=Math.sin(k*1.6)*.012 }
 }
 
 // ---------- interfaz ----------
@@ -453,13 +483,97 @@ back.onclick=()=>{closePanel(); back.style.display='none'; flyTo(HOME.pos.clone(
 const ray=new THREE.Raycaster(), m=new THREE.Vector2(); let down=null, hover=null;
 function pick(e){
   m.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(m,camera);
-  const h=ray.intersectObjects(groups,true)[0]; if(!h) return null;
+  const h=ray.intersectObjects([...groups,...robots.filter(R=>!R.st).map(R=>R.g)],true)[0]; pick.robot=null; if(!h) return null;
+  if(h.object.userData.robot){ pick.robot=h.object.userData.robot; return null }
   let o=h.object; while(o && !o.userData.st) o=o.parent; return o?o.userData.st:null;
 }
 const cv=renderer.domElement;
 cv.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
-cv.addEventListener('pointerup',e=>{ if(down && Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const st=pick(e); if(st) openStand(st)} down=null});
-cv.addEventListener('pointermove',e=>{ const st=pick(e); if(st!==hover){ if(hover) hover.carpetMat.emissive.set('#000'); hover=st; if(st) st.carpetMat.emissive.set('#3a3a20'); cv.style.cursor=st?'pointer':'grab'} });
+cv.addEventListener('pointerup',e=>{ if(down && Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const st=pick(e); if(pick.robot) openChat(pick.robot); else if(st) openStand(st)} down=null});
+cv.addEventListener('pointermove',e=>{ const st=pick(e); if(pick.robot){ cv.style.cursor='help'; return } if(st!==hover||cv.style.cursor==='help'){ if(hover) hover.carpetMat.emissive.set('#000'); hover=st; if(st) st.carpetMat.emissive.set('#3a3a20'); cv.style.cursor=st?'pointer':'grab'} });
+
+// ---------- robot chat: answers from the fair's own data (no outside service) ----------
+const chat=$('#chat'), msgs=$('#msgs'), chips=$('#chips'); let chatR=null;
+const SYN={riego:'irrigation',goteo:'drip',gotero:'drip',semilla:'seed',semillas:'seed',clima:'climate',climatizacion:'climate',fertilizante:'fertilizer',fertilizantes:'fertilizer',
+  nutricion:'nutrition',abono:'fertilizer',pantalla:'screen',pantallas:'screen',sombreo:'shade',plantas:'plant',planta:'plant',plantines:'young',planton:'young',injerto:'graft',injertadas:'graft',
+  invernadero:'greenhouse',invernaderos:'greenhouse',motor:'motor',motores:'motor',accionamiento:'drive',tomate:'tomato',tomates:'tomato',pepino:'cucumber',pepinos:'cucumber',
+  pimiento:'pepper',pimientos:'pepper',lechuga:'lettuce',sensores:'sensor',filtro:'filtration',filtros:'filtration',filters:'filtration',filter:'filtration',hortalizas:'vegetable',energia:'energy',
+  ordenador:'computer',control:'control',datos:'data',potasio:'potassium',micronutrientes:'micronutrient',cultivador:'grower',productor:'grower'};
+const STOP=new Set('the and for who what where does sell sells have need want some any with about you your this that are there can find looking buy quien donde vende venden tiene tienen busco necesito quiero comprar para con los las del una uno hay que como cual algo sobre esta este'.split(' '));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const has=(q,re)=>re.test(q);
+const stem=w=>w.length>4&&w.endsWith('s')?w.slice(0,-1):w;
+function findStands(q){
+  const toks=norm(q).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!STOP.has(w)).map(w=>stem(SYN[w]||w));
+  if(!toks.length) return [];
+  return STANDS.map(st=>{ const txt=norm([st.name,st.id,st.cat,st.tag,...st.prods].join(' ')); let sc=0;
+      for(const t of toks) if(txt.includes(t)) sc+= norm(st.name).includes(t)||st.id.includes(t)?3:1; return [sc,st] })
+    .filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+}
+function where(st,es){ const c=st.g.position, left=c.x<722*S, end=c.z<64?0:c.z<76?1:2;
+  return es? `fila ${left?'izquierda':'derecha'} del pasillo 400, ${['al principio','en el centro','al fondo'][end]}`
+           : `${left?'left':'right'} row of aisle 400, ${['near the entrance','in the middle','at the far end'][end]}` }
+function goTo(st){
+  if(!walk.on){ openStand(st); return }
+  const [fx,fz]=DIR[st.front], c=st.g.position, half=fx?st.w/2:st.d/2;
+  for(let d=1.2; d<4; d+=.4){ const x=c.x+fx*(half+d), z=c.z+fz*(half+d);
+    if(!blocked(x,z)){ camera.position.set(x,EYE,z); walk.yaw=Math.atan2(fx,fz); walk.pitch=-.05; return } }
+}
+function say(html,acts=[],who='bot'){
+  const d=document.createElement('div'); d.className='m '+who; d.innerHTML=html;
+  for(const [label,fn] of acts){ const a=document.createElement('span'); a.className='act'; a.textContent=label; a.onclick=fn; d.appendChild(a) }
+  msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight;
+}
+function setChips(list){ chips.innerHTML=''; for(const t of list){ const b=document.createElement('button'); b.type='button'; b.textContent=t; b.onclick=()=>ask(t); chips.appendChild(b) } }
+function answer(q){
+  const n=norm(q), es=/[ñáéíóú¿¡]/.test(q.toLowerCase()) || /\b(donde|quien|que|cuanto|cuando|hola|vende|venden|busco|necesito|precio|charla|reunion|cita|horario|productos|feria|esta|este)\b/.test(n);
+  const st=chatR&&chatR.st, L=(en,sp)=>es?sp:en;
+  if(has(n,/^(hi|hello|hey|hola|buenas|buenos)/)||has(n,/\b(help|ayuda)\b/))
+    return say(L(`Hi! I can tell you <b>who sells what</b>, where a stand is, take you there, show a company's video or book a meeting.`,
+                 `¡Hola! Te digo <b>quién vende qué</b>, dónde está un stand, te llevo hasta él, te enseño su vídeo o te reservo una reunión.`));
+  if(has(n,/(exhibit|expositor|exponer|participar|my company|mi empresa|cost of a stand|stand cost|how much|cuanto cuesta|cuanto cuesta (un|el) stand|precio (de|del) stand|alquilar)/))
+    return say(L(`A stand at this online fair costs <b>from 200 € a year</b> (demo price), open 24/7, with your video, products and meeting booking. A physical stand at a big show is usually 10,000–20,000 € once you add the build, travel and staff.`,
+                 `Un stand en esta feria online cuesta <b>desde 200 € al año</b> (precio de demo), abierto 24 h, con tu vídeo, productos y reservas de reunión. Un stand físico en una feria grande suele costar 10.000–20.000 € sumando montaje, viajes y personal.`),
+               [[L('I want a stand','Quiero un stand'),()=>toast(L('Thanks! We will contact you (demo)','¡Gracias! Te contactaremos (demo)'))]]);
+  if(has(n,/(hour|open|when|horario|cuando|abre|abierto|fecha|dates?)\b/))
+    return say(L(`The online fair is open <b>24/7, all year</b>. Live talks run Tuesday to Thursday at 10:00 and 16:00 (demo schedule).`,
+                 `La feria online está abierta <b>24 horas, todo el año</b>. Hay charlas en directo de martes a jueves a las 10:00 y a las 16:00 (programa de demo).`));
+  if(has(n,/(talk|charla|conferencia|ponencia|program|agenda|seminar)/))
+    return say(L(`Upcoming talks (demo): Tue 10:00 · Heating with less gas · Tue 16:00 · Comparing irrigation quotes · Wed 10:00 · Screens: real winter savings.`,
+                 `Próximas charlas (demo): mar 10:00 · Calefacción con menos gas · mar 16:00 · Cómo comparar ofertas de riego · mié 10:00 · Pantallas: ahorro real en invierno.`));
+  if(st && has(n,/(video|vídeo)/)){ openStand(st); return say(L(`Playing ${st.name}'s video on the LED wall and in the side panel.`,`Pongo el vídeo de ${st.name} en la pantalla LED y en el panel lateral.`)) }
+  if(has(n,/(meeting|reunion|cita|book|appointment|quedar)/)){
+    if(st){ openStand(st); return say(L(`Pick a time slot in the panel on the right to meet ${st.name}.`,`Elige una hora en el panel de la derecha para reunirte con ${st.name}.`)) }
+  }
+  const hits=findStands(q);
+  if(st && (!hits.length || hits[0]===st) && has(n,/(this|you|your|product|sell|esta|este|vos|vuestro|tus|productos|vendeis|venden|haceis|about|sobre|info)/) || (st && !hits.length && n.length<4))
+    return say(L(`<b>${st.name}</b> · ${st.cat}. ${st.tag}. Products here: ${st.prods.join(', ')}.`,`<b>${st.name}</b> · ${st.cat}. ${st.tag}. Productos: ${st.prods.join(', ')}.`),
+      [[L('Open stand info','Ver ficha del stand'),()=>openStand(st)],[L('Book a meeting','Reservar reunión'),()=>openStand(st)]]);
+  if(hits.length){
+    const top=hits.slice(0,3);
+    say(top.map(h=>`<b>${h.name}</b> · ${h.cat} (${h.prods.slice(0,2).join(', ')}). ${L('It is in the','Está en la')} ${where(h,es)}.`).join('<br><br>'),
+      top.flatMap(h=>[[L(`Take me to ${h.name.split(' ')[0]}`,`Llévame a ${h.name.split(' ')[0]}`),()=>goTo(h)]]));
+    return;
+  }
+  if(has(n,/(where|donde|toilet|bano|aseo|cafe|coffee|exit|salida)/))
+    return say(L(`This is an online fair, so no queues for coffee 🙂. Ask me for a company or a product and I'll take you to its stand.`,
+                 `Es una feria online, así que sin colas para el café 🙂. Pregúntame por una empresa o un producto y te llevo a su stand.`));
+  say(L(`I don't have that yet. In this block you'll find irrigation, young plants, climate control, fertilizers, greenhouses, seeds, screens, drives and a grower. Try "who sells drip irrigation?"`,
+        `Eso aún no lo sé. En este bloque hay riego, plantas jóvenes, control de clima, fertilizantes, invernaderos, semillas, pantallas, motores y un productor. Prueba "¿quién vende riego por goteo?"`));
+}
+function ask(q){ if(!q.trim()) return; say(q.replace(/</g,'&lt;'),[],'me'); setTimeout(()=>answer(q),350) }
+function openChat(R){
+  chatR=R; msgs.innerHTML=''; chat.style.display='flex';
+  const col=R.st?R.st.color:'#c98a00'; $('#chatHead').style.background=col;
+  $('#chatTitle').innerHTML=R.st? `${R.st.name} robot<small>Ask me about this stand</small>` : `Fair info robot<small>Ask me anything about the fair</small>`;
+  if(R.st){ say(`Hi! I'm the ${R.st.name} robot. Ask me about our products, our video or book a meeting. <i>(¿Español? Escríbeme en español.)</i>`);
+    setChips(['What do you sell?','Show me your video','Book a meeting','¿Qué productos tenéis?']) }
+  else { say(`Hi! I'm the fair's info robot. Ask me who sells something and I'll take you there. <i>(También hablo español.)</i>`);
+    setChips(['Who sells drip irrigation?','¿Quién vende semillas?','Climate computer','How much is a stand?','Talks today']) }
+  setTimeout(()=>$('#chatIn').focus(),50);
+}
+$('#chatX').onclick=()=>{chat.style.display='none'; chatR=null};
+$('#chatForm').onsubmit=e=>{e.preventDefault(); const i=$('#chatIn'); ask(i.value); i.value=''};
 
 // ---------- walk mode: first person at eye height ----------
 const walk={on:false, pending:false, yaw:0, pitch:0, keys:{}, at:null, bob:0, drag:null};
@@ -478,13 +592,13 @@ function startWalk(){
   const fwd=new THREE.Vector3(-Math.sin(walk.yaw),0,-Math.cos(walk.yaw));
   const tg=p.clone().addScaledVector(fwd,8); tg.y-=.6; flyTo(p, tg);
   document.body.classList.add('walking'); walkUI.style.display='block';
-  $('#hint').textContent='W A S D or arrows to walk · drag to look around · click a stand for info';
+  $('#hint').textContent='W A S D or arrows to walk · drag to look around · click a stand or a robot';
 }
 function beginWalk(){ walk.pending=false; walk.on=true; controls.enabled=false; camera.near=.1; camera.updateProjectionMatrix() }
 function exitWalk(){
   walk.on=false; walk.pending=false; walk.keys={}; setAt(null); closePanel(); stopWall();
   document.body.classList.remove('walking'); walkUI.style.display='none';
-  $('#hint').textContent='Drag to rotate · scroll to zoom · click a stand';
+  $('#hint').textContent='Drag to rotate · scroll to zoom · click a stand or a robot to ask it';
   const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
   controls.target.copy(camera.position).addScaledVector(fwd,6);
   controls.enabled=true; camera.near=.3; camera.updateProjectionMatrix();
@@ -530,7 +644,7 @@ function stepWalk(dt){
 }
 
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);cssR.setSize(innerWidth,innerHeight)});
-window.__feria = {STANDS, openStand, camera, renderer, walk, startWalk, SOLID};
+window.__feria = {STANDS, openStand, camera, renderer, walk, startWalk, SOLID, robots, openChat, ask};
 
 let last=0;
 renderer.setAnimationLoop(t=>{
@@ -538,6 +652,7 @@ renderer.setAnimationLoop(t=>{
   if(fly){ let k=Math.min(1,(t-fly.s)/1000); k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
     camera.position.lerpVectors(fly.p0,fly.p1,k); controls.target.lerpVectors(fly.t0,fly.t1,k); if(k>=1) fly=null }
   for(const st of STANDS){ if(st.pin.visible){st.pin.position.y=8.2+Math.sin(t/300)*.35; st.pin.rotation.y=t/600} }
+  animRobots(t);
   if(!(drawVideo.last>t-80)){ drawVideo.last=t; VIDS.forEach(v=>drawVideo(v,t)); }
   if(!fly && walk.pending) beginWalk();
   if(walk.on) stepWalk(dt); else controls.update();
