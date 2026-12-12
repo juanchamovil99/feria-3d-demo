@@ -73,7 +73,7 @@
 <body>
 <div id="top">
   <h1>Trade fair 3D · online stands</h1>
-  <small>Aisle 400 block · 9 stands</small>
+  <small>Aisles 300 · 400 · 500 · 19 stands</small>
   <div class="demo" style="margin:8px 0 0">DEMO · sample products and texts</div>
   <input id="q" placeholder="Search: irrigation, seeds, climate…">
   <div id="list"></div>
@@ -129,6 +129,28 @@ const STANDS = [
   tag:'Drives and control', prods:['Gear motors','Screen systems','Climate and irrigation control']},
  {id:'mucci', name:'Mucci Farms', cat:'Grower', color:'#b3202a', carpet:'#6e4443', r:[736,655,786,708], walls:['n'], front:'w',
   tag:'Greenhouse vegetables', prods:['Truss tomatoes','Mini cucumbers','Sweet peppers']},
+ // aisle 300 (west block, facing east)
+ {id:'sabsa', name:'Sabsa', cat:'Greenhouse supplies', color:'#61382d', carpet:'#5a4a44', r:[559,510,610,535], walls:['s'], front:'n',
+  tag:'El éxito de su cultivo', prods:['Dosatron injectors','Substrates and fertilizers','Nets and greenhouse plastics']},
+ {id:'filclair', name:'Filclair', cat:'Greenhouses', color:'#105c8f', carpet:'#34506a', r:[559,535,610,585], walls:['w','n'], front:'e',
+  tag:'Green & Tech greenhouses', prods:['Multiclair multi-span greenhouse','Polyclair greenhouse','Tunnel greenhouses']},
+ {id:'zantingh', name:'Zantingh', cat:'CO2 and heating', color:'#003865', carpet:'#2d3d52', r:[559,608,584,658], walls:['s','w'], front:'n',
+  tag:'Heat and CO2 experts', prods:['Gas burners','CO2 dosing systems','Flue-gas condensers']},
+ {id:'vitaplant', name:'Vitaplant', cat:'Seedling nursery', color:'#1c5f57', carpet:'#3f5a55', r:[584,608,610,658], walls:['w'], front:'e',
+  tag:'Grafted vegetable seedlings', prods:['Grafted seedlings','Non-grafted seedlings','Greenhouse-grown transplants']},
+ {id:'asesores', name:'Asesores en Invernaderos', cat:'Greenhouse supplies', color:'#3b9148', carpet:'#4a5a4c', r:[559,658,610,708], walls:['w','n'], front:'e',
+  tag:'Experiencia y calidad', prods:['Plastics and nets','Irrigation systems','Shading paints']},
+ // aisle 500 (east block, facing west)
+ {id:'paskal', name:'Paskal México', cat:'Trellising accessories', color:'#32af46', carpet:'#46604c', r:[810,510,860,535], walls:['s'], front:'n',
+  tag:'Optimize crop yield', prods:['RollerHook hooks','Plant and grafting clips','Anti-hail nets']},
+ {id:'vbgroup', name:'VB Group', cat:'Turnkey greenhouses', color:'#006e96', carpet:'#2f5566', r:[810,535,835,585], walls:['e'], front:'w',
+  tag:'Sustainable together', prods:['VB Horti greenhouses','VB Climate heating systems','VB Energy geothermal']},
+ {id:'bolco', name:'Bolco', cat:'Plastic films', color:'#5f6b75', carpet:'#555b61', r:[835,535,860,585], walls:['n','e'], front:'s',
+  tag:'Coextruded bags and films', prods:['Agricultural films','Coextruded bags','Grow bags']},
+ {id:'nutricontrol', name:'Nutricontrol', cat:'Climate control', color:'#003056', carpet:'#2b3b4f', r:[810,608,860,658], walls:['e'], front:'w',
+  tag:'Clima, riego y fertirrigación', prods:['OPTIMUM integrated control','NAIOS irrigation heads','AQUOS desalination']},
+ {id:'richel', name:'Richel Invernaderos', cat:'Greenhouses', color:'#3e7f9a', carpet:'#46606b', r:[810,658,860,708], walls:['e','n'], front:'w',
+  tag:'60 years, 95 countries', prods:['Multi-tunnel greenhouses','Venlo glass greenhouses','Semi-closed greenhouse']},
 ];
 // real public videos from each company's YouTube (thumbnail shown on the LED wall, video opens on YouTube)
 const VIDEOS = {
@@ -144,7 +166,9 @@ const VIDEOS = {
 // ?promo: invented exhibitors, no real videos or floor plan, for social media images (no real brands)
 const PROMO = new URLSearchParams(location.search).has('promo');
 if(PROMO){ const fake={netafim:'GotaSur Riego',plantanova:'Semillero Levante',priva:'ClimaTec',haifa:'NutriVerde',inverca:'Invernaderos del Sol',
-  rijkzwaan:'Semillas Alba',svensson:'Pantallas Térmicas',ridder:'MotorInver',mucci:'Huerta Viva'};
+  rijkzwaan:'Semillas Alba',svensson:'Pantallas Térmicas',ridder:'MotorInver',mucci:'Huerta Viva',
+  sabsa:'AgroInsumos Centro',filclair:'Invernaderos Clara',zantingh:'CalorCO2',vitaplant:'Plántula Viva',asesores:'Asesoría Verde',
+  paskal:'TutorPlant',vbgroup:'Proyectos Llave',bolco:'FilmAgro',nutricontrol:'RiegoControl',richel:'Túneles del Norte'};
   for(const st of STANDS) st.name=fake[st.id]||st.name; for(const k in VIDEOS) delete VIDEOS[k]; }
 for(const st of STANDS){ const y=VIDEOS[st.id]; if(!y) continue; st.yt=y[0]; st.ytTitle=y[1];
   st.img=new Image(); st.img.src=`yt/${st.id}.jpg`; }
@@ -321,14 +345,24 @@ const DECOR = {
   netafim:K=>{ put(K,P.filters(),-K.side,.6); put(K,P.bar(2),K.side,1.0); put(K,P.driplines(3.6,3),0,2.3) },
   plantanova:K=>{ put(K,P.bench(),-K.side,.8,Math.PI/2); put(K,P.bench(),K.side,.8,Math.PI/2); put(K,P.bench(),0,2.7); put(K,P.plant('#e85d2a',1.3),K.side,2.6) },
   priva:K=>{ put(K,P.pole(false),-K.side,.5); put(K,P.pole(true,K.st.color),K.side,.5); put(K,P.lounge(3,'#2b3c50'),0,K.D/2+.2) },
-  haifa:K=>{ put(K,P.bags('#0091c9'),-K.side,.6); put(K,P.bags('#6cc04a'),K.side,.6); put(K,P.bar(2),K.side,2.2) },
+  haifa:K=>{ put(K,P.bags(K.st.color),-K.side,.6); put(K,P.bags('#fd7800'),K.side,.6); put(K,P.bar(2),K.side,2.2) },
   inverca:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.lounge(4,'#4c5a4d'),K.side,1.9); put(K,P.plant('#c8321e',1.4),-K.side-.6,3.4) },
   rijkzwaan:K=>{ put(K,P.plant('#c8321e'),-K.side,.5); put(K,P.plant('#e8b21e'),K.side,.5);
     put(K,P.crate('#c8321e'),-1.1,1.0); put(K,P.crate('#4f8a2b'),0,1.0); put(K,P.crate('#e8b21e'),1.1,1.0) },
   svensson:K=>{ put(K,P.canopy(K.L-.8,K.D-2.2),0,1.3); put(K,P.sofa('#39475c'),.9,4.6,Math.PI); put(K,P.plant('#c8321e',1.5),K.side,.5) },
-  ridder:K=>{ put(K,P.motor('#00857c'),-K.side,.7); put(K,P.shelf('#00857c'),K.side,.3); put(K,P.lounge(2,'#31545a'),1.0,3.9) },
+  ridder:K=>{ put(K,P.motor(K.st.color),-K.side,.7); put(K,P.shelf(K.st.color),K.side,.3); put(K,P.lounge(2,'#31545a'),1.0,3.9) },
   mucci:K=>{ for(let i=0;i<3;i++) for(let j=0;j<2;j++) put(K,P.crate(['#c8321e','#e8b21e','#4f8a2b'][i]),.2+i*.6,2.2+j*.42);
     put(K,P.bar(3),1.6,4.6); put(K,P.plant('#c8321e'),-K.side,.5); put(K,P.plant('#c8321e'),K.side,.5) },
+  sabsa:K=>{ put(K,P.bags(K.st.color),-K.side,.6); put(K,P.plant('#c8321e'),K.side,.5) },
+  filclair:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.lounge(3,K.st.carpet),K.side,2.2) },
+  zantingh:K=>{ put(K,P.pole(true,K.st.color),-.8,2.6); put(K,P.bar(2),.6,2.9) },
+  vitaplant:K=>{ put(K,P.bench(),-K.side,.7,Math.PI/2); put(K,P.bench(),K.side,.7,Math.PI/2) },
+  asesores:K=>{ put(K,P.bags(K.st.color),-K.side,.6); put(K,P.shelf(K.st.color),K.side,.3); put(K,P.lounge(2,K.st.carpet),-1.2,3.9) },
+  paskal:K=>{ put(K,P.plant('#c8321e'),-K.side,.5); put(K,P.plant('#4f8a2b'),K.side,.5); put(K,P.crate('#c8321e'),-1.1,1.0) },
+  vbgroup:K=>{ put(K,P.plant('#c8321e',1.4),-K.side,.5); put(K,P.pole(true,K.st.color),K.side,.5) },
+  bolco:K=>{ put(K,P.shelf(K.st.color),0,2.4) },
+  nutricontrol:K=>{ put(K,P.pole(false),-K.side,.5); put(K,P.pole(true,K.st.color),K.side,.5); put(K,P.lounge(2,K.st.carpet),1.2,3.9) },
+  richel:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.lounge(3,K.st.carpet),K.side,2.2) },
 };
 
 // ---------- construir un stand ----------
@@ -413,6 +447,15 @@ const BRAND = {
   svensson: {primary:'#595a59', accent:'#648e94', logo:'logo.svg', photos:ph3},
   ridder:   {primary:'#18572d', accent:'#94ba58', logo:'logo.svg', photos:ph3},
   mucci:    {primary:'#76bb3a', accent:'#646569', logo:'logo.png', photos:ph3},
+  sabsa:    {primary:'#61382d', accent:'#6fa651', logo:'logo.png', photos:ph3},
+  filclair: {primary:'#105c8f', accent:'#51b997', logo:'logo.png', photos:ph3},
+  zantingh: {primary:'#003865', accent:'#ec6b35', logo:'logo.png', photos:ph3},
+  vitaplant:{primary:'#1c5f57', accent:'#bdd340', logo:'logo.png', photos:ph3},
+  asesores: {primary:'#3b9148', accent:'#404041', logo:'logo.png', photos:ph3},
+  paskal:   {primary:'#32af46', accent:'#002c5b', logo:'logo.svg', photos:ph3},
+  vbgroup:  {primary:'#006e96', accent:'#93d500', logo:'logo.svg', photos:ph3},
+  nutricontrol:{primary:'#003056', accent:'#163e5e', logo:'logo.png', photos:ph3},
+  richel:   {primary:'#3e7f9a', accent:'#7abcd4', logo:'logo.svg', photos:ph3},
 };
 for(const id in BRAND) BRAND[id].carpet=shade(BRAND[id].primary,.55);
 if(!PROMO) for(const st of STANDS){ const b=BRAND[st.id]; if(!b) continue;
@@ -493,6 +536,8 @@ function openStand(st){
   // look straight at the LED video wall (the stand's back wall)
   const [bx,bz]=DIR[st.walls[0]], dist=Math.max(st.w,st.d)*0.6+5;
   const c=st.g.position;
+  // in stand view, hide the other stands' hanging cubes: from above they hide the LED wall
+  for(const s of STANDS) if(s.cube) s.cube.visible = walk.on || s===st;
   if(!walk.on) flyTo(new THREE.Vector3(c.x-bx*dist+(bz?dist*.2:0), 6.5, c.z-bz*dist+(bx?dist*.2:0)), new THREE.Vector3(c.x+bx*st.w*.3, 1.8, c.z+bz*st.d*.3));
   panel.style.display='block'; if(!walk.on) back.style.display='block';
   panel.innerHTML=`<header style="background:${st.color}"><button id="x">✕</button><h2>${st.name}</h2><div>${st.cat} · ${st.tag}</div></header>
@@ -501,7 +546,7 @@ function openStand(st){
   <div style="font-size:12px;color:#46525e;margin-top:4px">Real video from their YouTube channel · <a href="https://www.youtube.com/watch?v=${st.yt}" target="_blank" rel="noopener">open on YouTube ↗</a></div>`
   : `<div class="vid" style="background:linear-gradient(135deg,${shade(st.color,.35)},${st.color})" data-t="No video uploaded yet (demo)"><span>▶</span><small>Video coming soon</small></div>`}
   ${ART[st.id]&&ART[st.id].photos.length ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">${ART[st.id].photos.map(im=>`<a href="${im.src}" target="_blank" rel="noopener"><img src="${im.src}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;display:block"></a>`).join('')}</div>` : ''}
-  <div style="font-size:13px;color:#46525e;margin:8px 0 6px">Stand ≈ ${st.w.toFixed(0)} × ${st.d.toFixed(0)} m · aisle 400. The exhibitor shows whatever they want here: videos, products, datasheets and price list.</div>
+  <div style="font-size:13px;color:#46525e;margin:8px 0 6px">Stand ≈ ${st.w.toFixed(0)} × ${st.d.toFixed(0)} m · aisle ${aisleOf(st)}. The exhibitor shows whatever they want here: videos, products, datasheets and price list.</div>
   ${st.prods.map((p,i)=>`<div class="prod"><i style="background:${i%2?shade(st.color,1.3):st.color}"></i><div><b>${p}</b><em>Datasheet · price: set by the exhibitor</em></div></div>`).join('')}
   <div style="font-size:13px;font-weight:600;margin:12px 0 4px">Book a meeting at the stand</div>
   <div class="slots">${['Tue 10:00','Tue 12:30','Wed 11:00','Wed 16:00','Thu 10:30','Online call'].map(s=>`<button data-t="Meeting requested: ${s} (demo)">${s}</button>`).join('')}</div>
@@ -540,7 +585,7 @@ function playWall(st){
             onStateChange:e=>{ if(wall===w && e.data===1) st.scr.material=holeMat },   // show the hole only once it is really playing
             onError:()=>{ if(wall===w) stopWall() }}});
 }
-function closePanel(){panel.style.display='none'; if(!(walk.on && walk.at && wall && wall.st===walk.at)) stopWall()}
+function closePanel(){panel.style.display='none'; for(const s of STANDS) if(s.cube) s.cube.visible=true; if(!(walk.on && walk.at && wall && wall.st===walk.at)) stopWall()}
 back.onclick=()=>{closePanel(); back.style.display='none'; flyTo(HOME.pos.clone(),HOME.tgt.clone())};
 
 // clic y hover sobre stands
@@ -574,9 +619,10 @@ function findStands(q){
       for(const t of toks) if(txt.includes(t)) sc+= norm(st.name).includes(t)||st.id.includes(t)?3:1; return [sc,st] })
     .filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
 }
-function where(st,es){ const c=st.g.position, left=c.x<722*S, end=c.z<64?0:c.z<76?1:2;
-  return es? `fila ${left?'izquierda':'derecha'} del pasillo 400, ${['al principio','en el centro','al fondo'][end]}`
-           : `${left?'left':'right'} row of aisle 400, ${['near the entrance','in the middle','at the far end'][end]}` }
+function aisleOf(st){ const px=st.g.position.x/S; return px<622?300:px<798?400:500 }
+function where(st,es){ const c=st.g.position, a=aisleOf(st), left=c.x<{300:622,400:722,500:798}[a]*S, end=c.z<64?0:c.z<76?1:2;
+  return es? `fila ${left?'izquierda':'derecha'} del pasillo ${a}, ${['al principio','en el centro','al fondo'][end]}`
+           : `${left?'left':'right'} row of aisle ${a}, ${['near the entrance','in the middle','at the far end'][end]}` }
 function goTo(st){
   if(!walk.on){ openStand(st); return }
   const [fx,fz]=DIR[st.front], c=st.g.position, half=fx?st.w/2:st.d/2;
@@ -633,7 +679,7 @@ let AI=null, TTS=null, speakOn=false, hist=[], busy=false;
   } else if(n<20) setTimeout(()=>waitClaude(n+1),300) })(0);
 function aiBadge(){ $('#chatAI').style.display=AI?'':'none' }
 const FAIR=JSON.stringify({
-  fair:'Online horticulture trade fair (DEMO), aisle 400 block. Open 24/7 all year. Live talks (demo): Tue 10:00 Heating with less gas; Tue 16:00 Comparing irrigation quotes; Wed 10:00 Screens: real winter savings; Thu 16:00 Panel: building a greenhouse from scratch.',
+  fair:'Online horticulture trade fair (DEMO), aisles 300, 400 and 500 (three parallel aisles, entrance at the top of aisle 400). Open 24/7 all year. Live talks (demo): Tue 10:00 Heating with less gas; Tue 16:00 Comparing irrigation quotes; Wed 10:00 Screens: real winter savings; Thu 16:00 Panel: building a greenhouse from scratch.',
   exhibitor_offer:'An online stand costs from 200 EUR per year (demo price): logo, video, products, meeting booking, robot. A physical stand at a big show usually costs 10,000-30,000 EUR with build, travel and staff.',
   stands:STANDS.map(st=>({id:st.id,name:st.name,category:st.cat,tagline:st.tag,products:st.prods,video:st.ytTitle||null,size_m:`${st.w.toFixed(0)}x${st.d.toFixed(0)}`,location:where(st,false)}))});
 function prompt(){
@@ -750,7 +796,7 @@ function stepWalk(dt){
 }
 
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);cssR.setSize(innerWidth,innerHeight)});
-window.__feria = {STANDS, openStand, camera, renderer, walk, startWalk, SOLID, robots, openChat, ask};
+window.__feria = {STANDS, openStand, camera, renderer, walk, startWalk, controls, where, SOLID, robots, openChat, ask};
 
 let last=0;
 renderer.setAnimationLoop(t=>{
