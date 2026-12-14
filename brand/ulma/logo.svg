@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generator: Adobe Illustrator 16.0.0, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+	<!ENTITY ns_extend "http://ns.adobe.com/Extensibility/1.0/">
+	<!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">
+	<!ENTITY ns_graphs "http://ns.adobe.com/Graphs/1.0/">
+	<!ENTITY ns_vars "http://ns.adobe.com/Variables/1.0/">
+	<!ENTITY ns_imrep "http://ns.adobe.com/ImageReplacement/1.0/">
+	<!ENTITY ns_sfw "http://ns.adobe.com/SaveForWeb/1.0/">
+	<!ENTITY ns_custom "http://ns.adobe.com/GenericCustomNamespace/1.0/">
+	<!ENTITY ns_adobe_xpath "http://ns.adobe.com/XPath/1.0/">
+]>
+<svg version="1.1" id="Layer_1" xmlns:x="&ns_extend;" xmlns:i="&ns_ai;" xmlns:graph="&ns_graphs;"
+	 xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="351.496px"
+	 height="90.708px" viewBox="0 0 351.496 90.708" enable-background="new 0 0 351.496 90.708" xml:space="preserve">
+<metadata>
+	<sfw  xmlns="&ns_sfw;">
+		<slices></slices>
+		<sliceSourceBounds  width="351.496" height="90.709" x="0" y="0" bottomLeftOrigin="true"></sliceSourceBounds>
+	</sfw>
+</metadata>
+<rect y="0" fill="#FFFFFF" width="351.496" height="90.708"/>
+<rect x="303.249" y="57.035" width="29.197" height="15.428"/>
+<polygon fill-rule="evenodd" clip-rule="evenodd" points="170.272,22.957 188.139,22.957 188.139,69.324 211.932,69.324 
+	211.932,84.926 170.272,84.926 "/>
+<polygon fill-rule="evenodd" clip-rule="evenodd" points="216.305,84.925 216.305,22.957 234.607,22.957 249.599,50.151 
+	264.851,22.957 280.801,22.957 280.801,84.837 262.498,84.837 262.498,57.994 248.291,84.837 234.346,57.994 234.346,84.925 "/>
+<g>
+	<defs>
+		<rect id="SVGID_1_" y="0" width="351.496" height="90.709"/>
+	</defs>
+	<clipPath id="SVGID_2_">
+		<use xlink:href="#SVGID_1_"  overflow="visible"/>
+	</clipPath>
+	<path clip-path="url(#SVGID_2_)" fill-rule="evenodd" clip-rule="evenodd" d="M146.097,59.476v-36.52h18.042l0.086,36.52
+		c0,14.99-12.288,27.192-27.279,27.192c-14.991,0-27.193-12.202-27.193-27.192v-36.52h17.78v36.345c0,5.143,4.271,9.325,9.326,9.325
+		C141.914,68.626,146.097,64.619,146.097,59.476"/>
+	<polygon clip-path="url(#SVGID_2_)" fill-rule="evenodd" clip-rule="evenodd" points="284.25,84.837 307.171,22.957 
+		329.222,22.957 350.139,84.837 332.882,84.837 318.065,40.389 303.074,84.837 	"/>
+	<path clip-path="url(#SVGID_2_)" fill="#E5352C" d="M46.232,57.998c-9.933,0-17.871-24.999-17.871-55.354V2.478h35.742v0.166
+		C64.103,32.999,56.165,57.998,46.232,57.998"/>
+	<path clip-path="url(#SVGID_2_)" d="M89.107,2.489v85.742H3.357V2.478l1.99,0.012v0.051c0,45.166,18.282,81.734,40.678,81.734
+		S87.117,47.707,87.117,2.541V2.489H89.107z"/>
+</g>
+</svg>

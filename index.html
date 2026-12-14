@@ -73,14 +73,14 @@
 <body>
 <div id="top">
   <h1>Trade fair 3D · online stands</h1>
-  <small>Aisles 300 · 400 · 500 · 19 stands</small>
+  <small>Aisles 200 to 600 · 32 stands</small>
   <div class="demo" style="margin:8px 0 0">DEMO · sample products and texts</div>
   <input id="q" placeholder="Search: irrigation, seeds, climate…">
   <div id="list"></div>
   <button id="walkBtn">🚶 Walk the fair</button>
 </div>
 <div id="chat">
-  <header id="chatHead"><div class="bot-ic">🤖</div><b id="chatTitle">Fair info robot<small>Ask me anything about the fair</small></b><span id="chatAI" style="display:none;background:rgba(255,255,255,.25);font-size:11px;padding:2px 7px;border-radius:10px">AI</span><button id="chatVoice" style="display:none" title="Robot voice on/off">🔈</button><button id="chatX">✕</button></header>
+  <header id="chatHead"><div class="bot-ic">🐕</div><b id="chatTitle">Fair info robot<small>Ask me anything about the fair</small></b><span id="chatAI" style="display:none;background:rgba(255,255,255,.25);font-size:11px;padding:2px 7px;border-radius:10px">AI</span><button id="chatVoice" style="display:none" title="Robot voice on/off">🔈</button><button id="chatX">✕</button></header>
   <div id="msgs"></div>
   <div id="chips"></div>
   <form id="chatForm"><input id="chatIn" autocomplete="off" placeholder="Type a question… (English or Spanish)"><button>Send</button></form>
@@ -151,6 +151,33 @@ const STANDS = [
   tag:'Clima, riego y fertirrigación', prods:['OPTIMUM integrated control','NAIOS irrigation heads','AQUOS desalination']},
  {id:'richel', name:'Richel Invernaderos', cat:'Greenhouses', color:'#3e7f9a', carpet:'#46606b', r:[810,658,860,708], walls:['e','n'], front:'w',
   tag:'60 years, 95 countries', prods:['Multi-tunnel greenhouses','Venlo glass greenhouses','Semi-closed greenhouse']},
+ // more stands from the plan: lower row of aisles 300-500, aisle 200 (west) and aisle 600 (east)
+ {id:'jiffy', name:'Jiffy', cat:'Growing media', color:'#028844', carpet:'#3f5a48', r:[559,732,610,781], walls:['w','s'], front:'e',
+  tag:'Sustainable growing solutions', prods:['Jiffy-7 pellets','Jiffy Preforma','Jiffy Growbags']},
+ {id:'ptre', name:'P.Tre Hidropónicos', cat:'Hydroponic gutters', color:'#333333', carpet:'#4a4a4a', r:[559,781,610,830], walls:['w'], front:'e',
+  tag:'Gutters and accessories', prods:['Vegetable gutter','Strawberry gutter','Hanging system']},
+ {id:'tta', name:'TTA-ISO', cat:'Horticulture automation', color:'#021230', carpet:'#2d3446', r:[634,732,684,756], walls:['s'], front:'n',
+  tag:'Beyond Limits', prods:['HarvAI','CuttingPlanter 2.0','High-speed grafter']},
+ {id:'hortic', name:'HortiConnect', cat:'Trade platform', color:'#005645', carpet:'#3d544e', r:[634,756,684,830], walls:['n','e'], front:'w',
+  tag:'Dutch suppliers in Mexico', prods:['Supplier matchmaking','Trade missions','Technical visits']},
+ {id:'airtray', name:'Proptek · Air-Tray', cat:'Propagation trays', color:'#262162', carpet:'#3b3a58', r:[736,732,786,781], walls:['e'], front:'w',
+  tag:'Propagation trays and coir', prods:['242-cell stacking tray','Ellepot tree tray','Fibredust coir']},
+ {id:'greenv', name:'GreenV México', cat:'Greenhouse builder', color:'#b71918', carpet:'#6a4442', r:[736,781,786,830], walls:['e'], front:'w',
+  tag:'World-class horticulture', prods:['Greenhouse construction','Water technology','SAIA']},
+ {id:'hoogendoorn', name:'Hoogendoorn México', cat:'Climate computers', color:'#131413', carpet:'#3a3d40', r:[810,732,860,797], walls:['e'], front:'w',
+  tag:'Automation innovator', prods:['IIVO','Hoogendoorn 360','Letsgrow.com']},
+ {id:'degier', name:'De Gier México', cat:'Drive systems', color:'#cf3339', carpet:'#6a4446', r:[810,797,860,830], walls:['e'], front:'w',
+  tag:"Let's Gear Up!", prods:['GXP motor','GWM motor','KL300 rack and pinion']},
+ {id:'royalmesh', name:'Royal Mesh', cat:'Agricultural netting', color:'#00735f', carpet:'#3d5a54', r:[461,608,510,658], walls:['s','w'], front:'n',
+  tag:'High quality solutions', prods:['Ground cover','Anti-hail net','Zig-zag wire']},
+ {id:'grodan', name:'Grodan', cat:'Stone wool substrate', color:'#007a29', carpet:'#3f5a48', r:[461,658,510,708], walls:['n','w'], front:'s',
+  tag:'Precision growing', prods:['Grodan GT Master','Grodan Delta block','Grodan Vital']},
+ {id:'ulma', name:'ULMA Agrícola', cat:'Greenhouses', color:'#477a00', carpet:'#4c5a3e', r:[486,732,535,781], walls:['w','s'], front:'e',
+  tag:'Greenhouse manufacturer', prods:['Gothic multi-span','Curved multi-span','Tunnel greenhouse']},
+ {id:'harnois', name:'Harnois Invernaderos', cat:'Greenhouses', color:'#006b39', carpet:'#3f5a48', r:[461,781,510,830], walls:['n','e'], front:'s',
+  tag:'Greenhouses since 1965', prods:['Luminosa','Ovaltech','Venlo']},
+ {id:'royalbrinkman', name:'Royal Brinkman', cat:'Horticulture supplies', color:'#45113d', carpet:'#553f52', r:[888,608,938,708], walls:['e'], front:'w',
+  tag:'Horticulture specialist', prods:['Truss supports','Screen coatings','Water units']},
 ];
 // real public videos from each company's YouTube (thumbnail shown on the LED wall, video opens on YouTube)
 const VIDEOS = {
@@ -168,7 +195,9 @@ const PROMO = new URLSearchParams(location.search).has('promo');
 if(PROMO){ const fake={netafim:'GotaSur Riego',plantanova:'Semillero Levante',priva:'ClimaTec',haifa:'NutriVerde',inverca:'Invernaderos del Sol',
   rijkzwaan:'Semillas Alba',svensson:'Pantallas Térmicas',ridder:'MotorInver',mucci:'Huerta Viva',
   sabsa:'AgroInsumos Centro',filclair:'Invernaderos Clara',zantingh:'CalorCO2',vitaplant:'Plántula Viva',asesores:'Asesoría Verde',
-  paskal:'TutorPlant',vbgroup:'Proyectos Llave',bolco:'FilmAgro',nutricontrol:'RiegoControl',richel:'Túneles del Norte'};
+  paskal:'TutorPlant',vbgroup:'Proyectos Llave',bolco:'FilmAgro',nutricontrol:'RiegoControl',richel:'Túneles del Norte',
+  jiffy:'Pellet Verde',ptre:'Canaletas Hidro',tta:'AutoPlant',hortic:'Puente Holanda',airtray:'Bandejas Pro',greenv:'Invernaderos Rojo',
+  hoogendoorn:'ClimaSmart',degier:'Motores Venlo',royalmesh:'Mallas Jalisco',grodan:'LanaRoca Cultivo',ulma:'Invernaderos Norte',harnois:'Invernaderos Luz',royalbrinkman:'Suministros Horti'};
   for(const st of STANDS) st.name=fake[st.id]||st.name; for(const k in VIDEOS) delete VIDEOS[k]; }
 for(const st of STANDS){ const y=VIDEOS[st.id]; if(!y) continue; st.yt=y[0]; st.ytTitle=y[1];
   st.img=new Image(); st.img.src=`yt/${st.id}.jpg`; }
@@ -363,6 +392,19 @@ const DECOR = {
   bolco:K=>{ put(K,P.shelf(K.st.color),0,2.4) },
   nutricontrol:K=>{ put(K,P.pole(false),-K.side,.5); put(K,P.pole(true,K.st.color),K.side,.5); put(K,P.lounge(2,K.st.carpet),1.2,3.9) },
   richel:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.lounge(3,K.st.carpet),K.side,2.2) },
+  jiffy:K=>{ put(K,P.bench(),-K.side,.8,Math.PI/2); put(K,P.plant('#c8321e',1.3),K.side,.6) },
+  ptre:K=>{ put(K,P.bench(),-K.side,.8,Math.PI/2); put(K,P.pole(true,K.st.color),K.side,.5) },
+  tta:K=>{ put(K,P.shelf(K.st.color),K.side,.3) },
+  hortic:K=>{ put(K,P.pole(false),-K.side,.5); put(K,P.lounge(3,K.st.carpet),K.side,2.2) },
+  airtray:K=>{ put(K,P.bench(),-K.side,.8,Math.PI/2); put(K,P.crate('#4f8a2b'),K.side,.8) },
+  greenv:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.plant('#c8321e',1.4),K.side,.5) },
+  hoogendoorn:K=>{ put(K,P.pole(false),-K.side,.5); put(K,P.pole(true,K.st.color),K.side,.5); put(K,P.lounge(2,K.st.carpet),1.2,3.9) },
+  degier:K=>{ put(K,P.motor(K.st.color),-K.side,.7); put(K,P.shelf(K.st.color),K.side,.3) },
+  royalmesh:K=>{ put(K,P.shelf(K.st.color),-K.side,.3); put(K,P.plant('#4f8a2b'),K.side,.5) },
+  grodan:K=>{ put(K,P.bench(),-K.side,.8,Math.PI/2); put(K,P.plant('#c8321e',1.5),K.side,.5) },
+  ulma:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.plant('#c8321e'),K.side,.5) },
+  harnois:K=>{ put(K,P.model(),-K.side,1.5); put(K,P.plant('#e8b21e',1.3),K.side,.5) },
+  royalbrinkman:K=>{ put(K,P.shelf(K.st.color),-K.side,.3); put(K,P.bags(K.st.color),K.side,.6); put(K,P.lounge(3,K.st.carpet),0,3.6) },
 };
 
 // ---------- construir un stand ----------
@@ -456,6 +498,18 @@ const BRAND = {
   vbgroup:  {primary:'#006e96', accent:'#93d500', logo:'logo.svg', photos:ph3},
   nutricontrol:{primary:'#003056', accent:'#163e5e', logo:'logo.png', photos:ph3},
   richel:   {primary:'#3e7f9a', accent:'#7abcd4', logo:'logo.svg', photos:ph3},
+  jiffy:      {primary:'#028844', accent:'#82c341', logo:'logo.svg', photos:ph3},
+  ptre:       {primary:'#333333', accent:'#c7d301', logo:'logo.png', photos:ph3},
+  tta:        {primary:'#021230', accent:'#c5d200', logo:'logo.svg', photos:ph3},
+  airtray:    {primary:'#262162', accent:'#8cc63f', logo:'logo.png', photos:ph3},
+  greenv:     {primary:'#b71918', accent:'#f6a500', logo:'logo.svg', logoOnDark:true, photos:ph3},
+  hoogendoorn:{primary:'#131413', accent:'#00abe8', logo:'logo.svg', photos:ph3},
+  degier:     {primary:'#cf3339', accent:'#030f1c', logo:'logo.svg', photos:ph3},
+  royalmesh:  {primary:'#00735f', accent:'#00aa90', logo:'logo.png', photos:ph3},
+  grodan:     {primary:'#007a29', accent:'#009933', logo:'logo.svg', photos:ph3},
+  ulma:       {primary:'#477a00', accent:'#e5352c', logo:'logo.svg', photos:ph3},
+  harnois:    {primary:'#006b39', accent:'#009a44', logo:'logo.png', logoOnDark:true, photos:ph3},
+  royalbrinkman:{primary:'#45113d', accent:'#e5a000', logo:'logo.png', logoOnDark:true, photos:ph3},
 };
 for(const id in BRAND) BRAND[id].carpet=shade(BRAND[id].primary,.55);
 if(!PROMO) for(const st of STANDS){ const b=BRAND[st.id]; if(!b) continue;
@@ -466,51 +520,82 @@ STANDS.forEach(buildStand);
 // ---------- info robots: one host per stand + a few in the aisles; click one to ask it things ----------
 let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const look=(x,z,tx,tz)=>Math.atan2(tx-x,tz-z);
-const RG={base:new THREE.CylinderGeometry(.3,.34,.12,28), body:new THREE.LatheGeometry([[0,0],[.27,0],[.29,.12],[.27,.5],[.21,.78],[.16,.86],[0,.86]].map(p=>new THREE.Vector2(...p)),28),
-  neck:new THREE.CylinderGeometry(.06,.08,.1,14), head:new THREE.SphereGeometry(.2,28,20), visor:new THREE.SphereGeometry(.202,28,16,-Math.PI*.36+Math.PI/2,Math.PI*.72,Math.PI*.3,Math.PI*.36),
-  eye:new THREE.CircleGeometry(.028,16), ear:new THREE.CylinderGeometry(.045,.045,.05,16).rotateZ(Math.PI/2), arm:new THREE.CapsuleGeometry(.045,.3,4,10),
-  screen:new THREE.PlaneGeometry(.3,.2), ring:new THREE.TorusGeometry(.31,.012,8,40).rotateX(Math.PI/2)};
-const RM={white:new THREE.MeshStandardMaterial({color:'#f4f6f8',roughness:.32,metalness:.05}), dark:new THREE.MeshStandardMaterial({color:'#2a2f36',roughness:.5,metalness:.3}),
-  visor:new THREE.MeshStandardMaterial({color:'#0d1117',roughness:.15,metalness:.4}), eye:new THREE.MeshBasicMaterial({color:'#5ee7ff'})};
+// robot dogs: a four-legged walking robot (own design), white shell with the company colour, a tablet on a mast that says "Ask me"
+const RG={body:new THREE.BoxGeometry(.36,.2,.86), belly:new THREE.BoxGeometry(.3,.08,.7), stripe:new THREE.BoxGeometry(.37,.05,.6),
+  hip:new THREE.SphereGeometry(.07,16,12), knee:new THREE.SphereGeometry(.05,14,10), foot:new THREE.SphereGeometry(.045,14,10),
+  upper:new THREE.CapsuleGeometry(.05,.22,4,10), lower:new THREE.CapsuleGeometry(.035,.24,4,10),
+  head:new THREE.BoxGeometry(.26,.15,.2), visor:new THREE.BoxGeometry(.24,.09,.02), eye:new THREE.CircleGeometry(.026,16), ear:new THREE.BoxGeometry(.03,.08,.07),
+  mast:new THREE.CylinderGeometry(.018,.018,.34,10), screen:new THREE.PlaneGeometry(.36,.24), bezel:new THREE.BoxGeometry(.39,.27,.025)};
+const RM={white:new THREE.MeshStandardMaterial({color:'#f2f4f6',roughness:.35,metalness:.05}), dark:new THREE.MeshStandardMaterial({color:'#2a2f36',roughness:.5,metalness:.35}),
+  visor:new THREE.MeshStandardMaterial({color:'#0d1117',roughness:.12,metalness:.5}), eye:new THREE.MeshBasicMaterial({color:'#5ee7ff'})};
 function screenTex(color,title,sub){ const c=document.createElement('canvas'); c.width=300; c.height=200; const g=c.getContext('2d');
   g.fillStyle='#0d1117'; g.fillRect(0,0,300,200); g.fillStyle=color; g.fillRect(0,0,300,46);
   g.fillStyle='#fff'; g.textAlign='center'; g.font='700 26px Helvetica,Arial'; g.fillText(title,150,32);
   g.font='600 40px Helvetica,Arial'; g.fillText('Ask me',150,112); g.font='400 22px Helvetica,Arial'; g.fillStyle='#b8c4d0'; g.fillText(sub,150,160);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t }
-const robots=[];
+const robots=[], HIP=.53;
 function robot(parent,x,z,face,color,st,label){
-  const r=new THREE.Group(), accent=new THREE.MeshStandardMaterial({color,roughness:.4,emissive:color,emissiveIntensity:.35});
-  const add=(geo,m,x,y,z)=>{const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.castShadow=true; r.add(k); return k};
-  add(RG.base,RM.dark,0,.06,0); add(RG.ring,accent,0,.12,0); add(RG.body,RM.white,0,.12,0);
-  const scr=add(RG.screen,new THREE.MeshBasicMaterial({map:screenTex(color,label,st?'about this stand':'about the fair')}),0,.66,.245); scr.rotation.x=-.2; scr.castShadow=false;
-  for(const s of [-1,1]){ const a=add(RG.arm,RM.white,s*.29,.62,0); a.rotation.z=s*.18 }
-  add(RG.neck,RM.dark,0,1.03,0);
-  const head=new THREE.Group(); head.position.y=1.24; r.add(head);
-  const hk=new THREE.Mesh(RG.head,RM.white); hk.scale.set(1,.92,1); hk.castShadow=true; head.add(hk);
-  const v=new THREE.Mesh(RG.visor,RM.visor); v.scale.set(1,.92,1); head.add(v);
-  const eyes=[]; for(const s of [-1,1]){ const e=new THREE.Mesh(RG.eye,RM.eye); e.position.set(s*.065,.01,.2); head.add(e); eyes.push(e) }
-  for(const s of [-1,1]){ const e=new THREE.Mesh(RG.ear,accent); e.position.set(s*.2,0,0); head.add(e) }
+  const r=new THREE.Group(), accent=new THREE.MeshStandardMaterial({color,roughness:.4,emissive:color,emissiveIntensity:.25});
+  const body=new THREE.Group(); body.position.y=HIP; r.add(body);
+  const add=(p,geo,m,x,y,z)=>{const k=new THREE.Mesh(geo,m); k.position.set(x,y,z); k.castShadow=true; p.add(k); return k};
+  add(body,RG.body,RM.white,0,.06,0); add(body,RG.belly,RM.dark,0,-.07,0); add(body,RG.stripe,accent,0,.15,-.02);
+  // legs: knees bend backwards, diagonal pairs trot together
+  const legs=[];
+  for(const [sx,sz,ph] of [[-1,1,0],[1,1,Math.PI],[-1,-1,Math.PI],[1,-1,0]]){
+    const hip=new THREE.Group(); hip.position.set(sx*.21,0,sz*.33); body.add(hip);
+    add(hip,RG.hip,RM.dark,0,0,0);
+    const up=new THREE.Group(); hip.add(up); add(up,RG.upper,RM.white,0,-.15,0);
+    const kn=new THREE.Group(); kn.position.y=-.3; up.add(kn); add(kn,RG.knee,RM.dark,0,0,0);
+    add(kn,RG.lower,RM.dark,0,-.15,0); add(kn,RG.foot,RM.dark,0,-.3,0);
+    legs.push({up,kn,ph});
+  }
+  // head with two camera eyes
+  const head=new THREE.Group(); head.position.set(0,.13,.5); body.add(head);
+  add(head,RG.head,RM.white,0,0,0); add(head,RG.visor,RM.visor,0,.01,.101);
+  const eyes=[]; for(const s of [-1,1]){ const e=add(head,RG.eye,RM.eye,s*.06,.01,.112); e.castShadow=false; eyes.push(e) }
+  for(const s of [-1,1]) add(head,RG.ear,accent,s*.14,.04,-.03);
+  // tablet on a mast at the back
+  add(body,RG.mast,RM.dark,0,.33,-.28);
+  const bez=add(body,RG.bezel,RM.dark,0,.55,-.27); bez.rotation.x=-.25;
+  const scr=add(body,RG.screen,new THREE.MeshBasicMaterial({map:screenTex(color,label,st?'about this stand':'about the fair')}),0,.555,-.255); scr.rotation.x=-.25; scr.castShadow=false;
   r.position.set(x,0,z); r.rotation.y=face; parent.add(r);
-  const R={g:r,head,eyes,st,label,phase:rnd()*6.28}; r.traverse(o=>o.userData.robot=R); robots.push(R); return R;
+  const R={g:r,body,head,eyes,legs,st,label,phase:rnd()*6.28,gait:0,walk:0}; r.traverse(o=>o.userData.robot=R); robots.push(R); return R;
 }
-// host robot behind each counter, in the company colour
+function poseLegs(R,dt){
+  const a=Math.min(R.walk,1); R.gait+=dt*9*a;
+  for(const L of R.legs){ const s=Math.sin(R.gait+L.ph), lift=Math.max(0,Math.cos(R.gait+L.ph));
+    L.up.rotation.x=.55+s*.32*a; L.kn.rotation.x=-1.1-lift*.55*a; }
+}
+// host dog at the front of each stand, beside the counter, in the company colour; picks the first free spot (no props, walls or counter)
 for(const st of STANDS){
-  const [fx,fz]=DIR[st.front]; robot(st.g, fx*(st.w/2-1.9), fz*(st.d/2-1.9), Math.atan2(fx,fz), st.color, st, st.name.split(' ')[0]);
+  const [fx,fz]=DIR[st.front], alongX=fz!==0, along=alongX? st.w : st.d, across=alongX? st.d : st.w, u0=Math.min(1.75, along/2-.45);
+  const boxes=[...(st.solid||[]),...(st.props||[])].map(o=>new THREE.Box3().setFromObject(o));
+  const spot=(u,v)=>{ const lx=alongX? u : fx*(st.w/2-v), lz=alongX? fz*(st.d/2-v) : u;
+    const c=st.g.localToWorld(new THREE.Vector3(lx,0,lz)), hx=alongX? .28 : .62, hz=alongX? .62 : .28;
+    const b=new THREE.Box3(new THREE.Vector3(c.x-hx,.05,c.z-hz), new THREE.Vector3(c.x+hx,1.2,c.z+hz));
+    return {lx,lz,free:!boxes.some(o=>o.intersectsBox(b))} };
+  let best=null;
+  for(const v of [1.05,1.7,2.4]) for(const u of [u0,-u0,u0*.6,-u0*.6]){ if(v>across-.7) continue; const s=spot(u,v); if(s.free){ best=s; break } } 
+  if(!best) best=spot(u0,1.05);
+  robot(st.g, best.lx, best.lz, Math.atan2(fx,fz), st.color, st, st.name.split(' ')[0]);
 }
-// one info robot in the middle of the aisle: no collision, and it steps aside when you walk up to it
+// one info dog in the middle of the aisle: no collision, and it trots aside when you walk up to it
 for(const [px,py,tx,ty] of [[722,596,700,596]]){
   const x=px*S, z=py*S, R=robot(scene, x, z, look(x,z,tx*S,ty*S), '#ffb400', null, 'Fair info');
   R.base={x,z}; R.off=0;
 }
+let lastT=0;
 function animRobots(t){
-  for(const R of robots){ const k=t/1000+R.phase;
-    if(R.base){ // make way: slide to the side away from the visitor, come back when they pass
+  const dt=Math.min(.05,(t-lastT)/1000||0); lastT=t;
+  for(const R of robots){ const k=t/1000+R.phase; let v=0;
+    if(R.base){ // make way: trot to the side away from the visitor, come back when they pass
       const dx=camera.position.x-R.base.x, dz=camera.position.z-R.base.z, near=walk.on && Math.hypot(dx,dz)<2.2;
-      const want=near ? (dx>0?-1.3:1.3) : 0; R.off+=(want-R.off)*.08; R.g.position.x=R.base.x+R.off;
+      const want=near ? (dx>0?-1.3:1.3) : 0, step=(want-R.off)*.08; R.off+=step; R.g.position.x=R.base.x+R.off; v=Math.abs(step)/Math.max(dt,.001);
     }
-    R.head.rotation.y=Math.sin(k*.5)*.45; R.head.rotation.x=Math.sin(k*.8)*.05;
+    R.walk+=((v>.15?1:0)-R.walk)*.15; poseLegs(R,dt);
+    R.head.rotation.y=Math.sin(k*.5)*.4; R.head.rotation.x=Math.sin(k*.8)*.06;
     const blink=(k%4)<.12?.15:1; R.eyes.forEach(e=>e.scale.y=blink);
-    R.g.position.y=Math.sin(k*1.6)*.012 }
+    R.body.position.y=HIP+Math.sin(k*1.6)*.008+(R.walk>.05?Math.abs(Math.sin(R.gait))*.015:0) }
 }
 
 // ---------- interfaz ----------
@@ -619,8 +704,9 @@ function findStands(q){
       for(const t of toks) if(txt.includes(t)) sc+= norm(st.name).includes(t)||st.id.includes(t)?3:1; return [sc,st] })
     .filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
 }
-function aisleOf(st){ const px=st.g.position.x/S; return px<622?300:px<798?400:500 }
-function where(st,es){ const c=st.g.position, a=aisleOf(st), left=c.x<{300:622,400:722,500:798}[a]*S, end=c.z<64?0:c.z<76?1:2;
+const AISLE={200:547,300:622,400:722,500:798,600:873};
+function aisleOf(st){ const px=st.g.position.x/S; return px<547?200:px<622?300:px<798?400:px<873?500:600 }
+function where(st,es){ const c=st.g.position, a=aisleOf(st), left=c.x<AISLE[a]*S, end=c.z<66?0:c.z<86?1:2;
   return es? `fila ${left?'izquierda':'derecha'} del pasillo ${a}, ${['al principio','en el centro','al fondo'][end]}`
            : `${left?'left':'right'} row of aisle ${a}, ${['near the entrance','in the middle','at the far end'][end]}` }
 function goTo(st){
@@ -679,7 +765,7 @@ let AI=null, TTS=null, speakOn=false, hist=[], busy=false;
   } else if(n<20) setTimeout(()=>waitClaude(n+1),300) })(0);
 function aiBadge(){ $('#chatAI').style.display=AI?'':'none' }
 const FAIR=JSON.stringify({
-  fair:'Online horticulture trade fair (DEMO), aisles 300, 400 and 500 (three parallel aisles, entrance at the top of aisle 400). Open 24/7 all year. Live talks (demo): Tue 10:00 Heating with less gas; Tue 16:00 Comparing irrigation quotes; Wed 10:00 Screens: real winter savings; Thu 16:00 Panel: building a greenhouse from scratch.',
+  fair:'Online horticulture trade fair (DEMO), aisles 200 to 600 (five parallel aisles, entrance at the top of aisle 400). Open 24/7 all year. Live talks (demo): Tue 10:00 Heating with less gas; Tue 16:00 Comparing irrigation quotes; Wed 10:00 Screens: real winter savings; Thu 16:00 Panel: building a greenhouse from scratch.',
   exhibitor_offer:'An online stand costs from 200 EUR per year (demo price): logo, video, products, meeting booking, robot. A physical stand at a big show usually costs 10,000-30,000 EUR with build, travel and staff.',
   stands:STANDS.map(st=>({id:st.id,name:st.name,category:st.cat,tagline:st.tag,products:st.prods,video:st.ytTitle||null,size_m:`${st.w.toFixed(0)}x${st.d.toFixed(0)}`,location:where(st,false)}))});
 function prompt(){
